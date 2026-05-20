@@ -1,0 +1,353 @@
+@page "/cursos/nuevo"
+@page "/cursos/editar/{id:int}"
+@attribute [Authorize(Roles = "Administrador,Secretaria")]
+@inject CursosApiService CursosApiService
+@inject DocentesApiService DocentesApiService
+@inject CatalogosApiService CatalogosApiService
+@inject NavigationManager NavigationManager
+
+<PageTitle>@(_editando ? "Editar Curso" : "Nuevo Curso") — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title mb-0">
+                        <i class="bi bi-book me-2"></i>
+                        @(_editando ? "Editar Curso" : "Nuevo Curso")
+                    </h3>
+                </div>
+                <div class="card-body">
+                    @if (_cargando)
+                    {
+                        <div class="text-center py-4">
+                            <div class="spinner-border" role="status">
+                                <span class="visually-hidden">Cargando...</span>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        @if (_error != null)
+                        {
+                            <div class="alert alert-danger" role="alert">
+                                <i class="bi bi-exclamation-triangle me-2"></i>@_error
+                                <button type="button" class="btn-close float-end" @onclick="() => _error = null"></button>
+                            </div>
+                        }
+
+                        <EditForm Model="_model" OnValidSubmit="Guardar">
+                            <DataAnnotationsValidator />
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Nombre del Curso <span class="text-danger">*</span></label>
+                                        <InputText class="form-control" @bind-Value="_model.NombreCurso" />
+                                        <ValidationMessage For="() => _model.NombreCurso" class="text-danger small" />
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Aula <span class="text-danger">*</span></label>
+                                        <InputText class="form-control" @bind-Value="_model.Aula" />
+                                        <ValidationMessage For="() => _model.Aula" class="text-danger small" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Docente <span class="text-danger">*</span></label>
+                                        <InputSelect class="form-select" @bind-Value="_model.IdDocente">
+                                            <option value="0">— Seleccione un docente —</option>
+                                            @if (_docentes != null)
+                                            {
+                                                @foreach (var d in _docentes)
+                                                {
+                                                    <option value="@d.IdDocente">@d.NombreDoc @d.ApellidoDoc</option>
+                                                }
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _model.IdDocente" class="text-danger small" />
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Módulo <span class="text-danger">*</span></label>
+                                        <InputSelect class="form-select" @bind-Value="_model.IdModuloStr">
+                                            <option value="">— Seleccione un módulo —</option>
+                                            @if (_modulos != null)
+                                            {
+                                                @foreach (var m in _modulos)
+                                                {
+                                                    <option value="@m.IdModulo">@m.NombreModulo</option>
+                                                }
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _model.IdModuloStr" class="text-danger small" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Libro <span class="text-danger">*</span></label>
+                                        <InputSelect class="form-select" @bind-Value="_model.IdLibro">
+                                            <option value="0">— Seleccione un libro —</option>
+                                            @if (_libros != null)
+                                            {
+                                                @foreach (var l in _libros)
+                                                {
+                                                    <option value="@l.IdLibro">@l.NombreLibro</option>
+                                                }
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _model.IdLibro" class="text-danger small" />
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Horario <span class="text-danger">*</span></label>
+                                        <InputSelect class="form-select" @bind-Value="_model.IdHorario">
+                                            <option value="0">— Seleccione un horario —</option>
+                                            @if (_horarios != null)
+                                            {
+                                                @foreach (var h in _horarios)
+                                                {
+                                                    <option value="@h.IdHorario">@h.Turno — @h.Hora</option>
+                                                }
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _model.IdHorario" class="text-danger small" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label class="form-label">Fecha Inicio <span class="text-danger">*</span></label>
+                                        <InputDate class="form-control" @bind-Value="_model.FechaIni" />
+                                        <ValidationMessage For="() => _model.FechaIni" class="text-danger small" />
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label class="form-label">Fecha Fin <span class="text-danger">*</span></label>
+                                        <InputDate class="form-control" @bind-Value="_model.FechaFin" />
+                                        <ValidationMessage For="() => _model.FechaFin" class="text-danger small" />
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label class="form-label">Capacidad <span class="text-danger">*</span></label>
+                                        <InputNumber class="form-control" @bind-Value="_model.Capacidad" />
+                                        <ValidationMessage For="() => _model.Capacidad" class="text-danger small" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-between mt-3">
+                                <button type="button" class="btn btn-secondary" @onclick="Cancelar">
+                                    <i class="bi bi-arrow-left me-1"></i> Cancelar
+                                </button>
+                                <button type="submit" class="btn btn-primary" disabled="@_guardando">
+                                    @if (_guardando)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-1"></span>
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-check-lg me-1"></i>
+                                    }
+                                    @(_editando ? "Actualizar" : "Guardar")
+                                </button>
+                            </div>
+                        </EditForm>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? id { get; set; }
+
+    private bool _editando;
+    private bool _cargando;
+    private bool _guardando;
+    private string? _error;
+
+    private CursoFormModel _model = new()
+    {
+        FechaIni = DateTime.Today,
+        FechaFin = DateTime.Today.AddMonths(3)
+    };
+
+    private List<DocenteDto>? _docentes;
+    private List<ModuloDto>? _modulos;
+    private List<LibroDto>? _libros;
+    private List<HorarioDto>? _horarios;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _editando = id.HasValue;
+        _cargando = true;
+        _error = null;
+        _model = new CursoFormModel
+        {
+            FechaIni = DateTime.Today,
+            FechaFin = DateTime.Today.AddMonths(3)
+        };
+
+        try
+        {
+            await CargarCatalogos();
+            if (_editando) await CargarCurso();
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private async Task CargarCatalogos()
+    {
+        try
+        {
+            _docentes = await DocentesApiService.GetAllAsync() ?? new();
+            _modulos = await CatalogosApiService.GetModulosAsync() ?? new();
+            _libros = await CatalogosApiService.GetLibrosAsync() ?? new();
+            _horarios = await CatalogosApiService.GetHorariosAsync() ?? new();
+        }
+        catch
+        {
+            _error = "Error al cargar los catálogos.";
+        }
+    }
+
+    private async Task CargarCurso()
+    {
+        if (!id.HasValue) return;
+        try
+        {
+            var curso = await CursosApiService.GetByIdAsync(id.Value);
+            if (curso == null) { _error = "Curso no encontrado."; return; }
+
+            _model.NombreCurso = curso.NombreCurso;
+            _model.Aula = curso.Aula;
+            _model.Capacidad = curso.Capacidad;
+            _model.IdDocente = _docentes?.FirstOrDefault(d =>
+                $"{d.NombreDoc} {d.ApellidoDoc}" == curso.NombreDocente)?.IdDocente ?? 0;
+            _model.IdModuloStr = _modulos?.FirstOrDefault(m =>
+                m.NombreModulo == curso.NombreModulo)?.IdModulo ?? string.Empty;
+            _model.IdLibro = _libros?.FirstOrDefault(l =>
+                l.NombreLibro == curso.NombreLibro)?.IdLibro ?? 0;
+            _model.IdHorario = _horarios?.FirstOrDefault(h =>
+                h.Turno == curso.Turno && h.Hora == curso.Hora)?.IdHorario ?? 0;
+
+            if (DateTime.TryParse(curso.FechaIni, out var fi)) _model.FechaIni = fi;
+            if (DateTime.TryParse(curso.FechaFin, out var ff)) _model.FechaFin = ff;
+        }
+        catch
+        {
+            _error = "Error al cargar los datos del curso.";
+        }
+    }
+
+    private async Task Guardar()
+    {
+        // Client-side date validation
+        if (_model.FechaIni.HasValue && _model.FechaFin.HasValue && _model.FechaFin < _model.FechaIni)
+        {
+            _error = "La fecha de fin no puede ser anterior a la fecha de inicio.";
+            return;
+        }
+
+        var fechaIniStr = _model.FechaIni?.ToString("yyyy-MM-dd") ?? string.Empty;
+        var fechaFinStr = _model.FechaFin?.ToString("yyyy-MM-dd") ?? string.Empty;
+
+        _guardando = true;
+        _error = null;
+
+        try
+        {
+            HttpResponseMessage response;
+
+            if (_editando && id.HasValue)
+            {
+                var dto = new ActualizarCursoDto(
+                    _model.IdDocente, _model.IdModuloStr, _model.IdLibro, _model.IdHorario,
+                    _model.NombreCurso, _model.Aula, fechaIniStr, fechaFinStr, _model.Capacidad);
+                response = await CursosApiService.ActualizarAsync(id.Value, dto);
+            }
+            else
+            {
+                var dto = new CrearCursoDto(
+                    _model.IdDocente, _model.IdModuloStr, _model.IdLibro, _model.IdHorario,
+                    _model.NombreCurso, _model.Aula, fechaIniStr, fechaFinStr, _model.Capacidad);
+                response = await CursosApiService.CrearAsync(dto);
+            }
+
+            if (response.IsSuccessStatusCode)
+            {
+                NavigationManager.NavigateTo("/cursos");
+            }
+            else
+            {
+                _error = response.StatusCode switch
+                {
+                    System.Net.HttpStatusCode.BadRequest => "Datos inválidos. Verifique las fechas y los campos.",
+                    System.Net.HttpStatusCode.NotFound => "Alguno de los catálogos seleccionados no existe.",
+                    System.Net.HttpStatusCode.Forbidden => "No tiene permisos para realizar esta acción.",
+                    _ => "Error al guardar el curso."
+                };
+            }
+        }
+        catch
+        {
+            _error = "Error al guardar el curso.";
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void Cancelar() => NavigationManager.NavigateTo("/cursos");
+
+    private class CursoFormModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El nombre del curso es requerido.")]
+        public string NombreCurso { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El aula es requerida.")]
+        public string Aula { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Range(1, int.MaxValue, ErrorMessage = "Seleccione un docente.")]
+        public int IdDocente { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Seleccione un módulo.")]
+        public string IdModuloStr { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Range(1, int.MaxValue, ErrorMessage = "Seleccione un libro.")]
+        public int IdLibro { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Range(1, int.MaxValue, ErrorMessage = "Seleccione un horario.")]
+        public int IdHorario { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "La fecha de inicio es requerida.")]
+        public DateTime? FechaIni { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "La fecha de fin es requerida.")]
+        public DateTime? FechaFin { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Range(1, int.MaxValue, ErrorMessage = "La capacidad debe ser mayor a 0.")]
+        public int Capacidad { get; set; }
+    }
+}

@@ -1,0 +1,144 @@
+@page "/login"
+@* @layout EmptyLayout *@
+@attribute [AllowAnonymous]
+@rendermode InteractiveServer
+@inject AuthApiService AuthApiService
+@inject SeieAuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+
+<PageTitle>Iniciar sesión — SEIE</PageTitle>
+
+<div class="login-container d-flex justify-content-center align-items-center vh-100 bg-light">
+    <div class="card shadow" style="width: 380px;">
+        <div class="card-body p-4">
+            <div class="text-center mb-4">
+                <h4 class="fw-bold text-primary">SEIE</h4>
+                <p class="text-muted small">Sistema de Educación Integral en Español</p>
+            </div>
+
+            @if (_sesionExpirada)
+            {
+                <div class="alert alert-warning py-2 small" role="alert">
+                    <strong>Sesión expirada.</strong> Por favor, inicie sesión nuevamente.
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <div class="alert alert-danger py-2 small" role="alert">
+                    @_errorMessage
+                </div>
+            }
+
+            <EditForm Model="@_loginModel" OnValidSubmit="HandleLogin" FormName="loginForm">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label for="login" class="form-label fw-semibold">Usuario</label>
+                    <InputText id="login" class="form-control" @bind-Value="_loginModel.Login"
+                               placeholder="Ingrese su usuario" autocomplete="username" />
+                    <ValidationMessage For="() => _loginModel.Login" class="text-danger small" />
+                </div>
+
+                <div class="mb-4">
+                    <label for="password" class="form-label fw-semibold">Contraseña</label>
+                    <InputText id="password" type="password" class="form-control"
+                               @bind-Value="_loginModel.Password"
+                               placeholder="Ingrese su contraseña" autocomplete="current-password" />
+                    <ValidationMessage For="() => _loginModel.Password" class="text-danger small" />
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100" disabled="@_cargando">
+                    @if (_cargando)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        <span>Ingresando...</span>
+                    }
+                    else
+                    {
+                        <span>Iniciar sesión</span>
+                    }
+                </button>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private LoginFormModel _loginModel = new();
+    private string? _errorMessage;
+    private bool _cargando;
+    private bool _sesionExpirada;
+
+    protected override void OnInitialized()
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+        _sesionExpirada = query.ContainsKey("expired");
+    }
+
+    private async Task HandleLogin()
+    {
+        _errorMessage = null;
+        _cargando = true;
+
+        try
+        {
+            var request = new LoginRequestDto(_loginModel.Login, _loginModel.Password);
+            var response = await AuthApiService.LoginAsync(request);
+
+            if (response is null)
+            {
+                _errorMessage = "Credenciales inválidas. Verifique su usuario y contraseña.";
+                return;
+            }
+
+            await AuthStateProvider.MarcarAutenticadoAsync(response);
+
+            var destino = ObtenerRutaPorRol(response.IdRol);
+
+            // Esperar al siguiente ciclo de render para que AuthorizeRouteView
+            // reciba el estado actualizado antes de navegar
+            await InvokeAsync(async () =>
+            {
+                StateHasChanged();
+                await Task.Yield();
+                NavigationManager.NavigateTo(destino);
+            });
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized
+                                               || ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            _errorMessage = "Credenciales inválidas. Verifique su usuario y contraseña.";
+        }
+        catch (Exception)
+        {
+            _errorMessage = "Error al conectar con el servidor. Intente nuevamente.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private static string ObtenerRutaPorRol(int idRol) => idRol switch
+    {
+        2 => "/home",              // Alumno
+        3 => "/alumnos",           // Administrador
+        4 => "/alumnos",           // Secretaria
+        5 => "/pensiones",         // Cajero
+        7 => "/calificaciones",    // Académico
+        1 => "/calificaciones",    // Docente
+        _ => "/home"
+    };
+
+    /// <summary>Modelo de formulario con validaciones de campos requeridos.</summary>
+    private sealed class LoginFormModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El usuario es requerido.")]
+        public string Login { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "La contraseña es requerida.")]
+        public string Password { get; set; } = string.Empty;
+    }
+}

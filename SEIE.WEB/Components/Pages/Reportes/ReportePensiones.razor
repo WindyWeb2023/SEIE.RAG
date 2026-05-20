@@ -1,0 +1,173 @@
+@page "/reportes/pensiones"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Administrador,Cajero")]
+@inject ReportesApiService ReportesService
+
+<PageTitle>Reporte de Pensiones — SEIE</PageTitle>
+
+<div class="container-fluid mt-4">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-cash-coin me-2"></i>Reporte de Pensiones por Año</h3>
+        </div>
+        <div class="card-body">
+
+            <!-- Filtro -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-3">
+                    <label class="form-label">Año</label>
+                    <input class="form-control" type="text" @bind="_anio" placeholder="Ej: 2025" />
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button class="btn btn-primary w-100" @onclick="GenerarReporte" disabled="@_cargando">
+                        @if (_cargando)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-bar-chart me-1"></i>
+                        }
+                        Generar Reporte
+                    </button>
+                </div>
+            </div>
+
+            @if (_mensajeError != null)
+            {
+                <div class="alert alert-danger alert-dismissible" role="alert">
+                    <i class="bi bi-exclamation-triangle me-2"></i>@_mensajeError
+                    <button type="button" class="btn-close" @onclick="() => _mensajeError = null"></button>
+                </div>
+            }
+
+            @if (_cargando)
+            {
+                <div class="text-center py-4">
+                    <span class="spinner-border text-primary"></span>
+                    <p class="mt-2 text-muted">Cargando reporte...</p>
+                </div>
+            }
+            else if (_datos != null)
+            {
+                <div class="mb-2 text-muted">@_datos.Count alumno(s) en el reporte — Año @_anio</div>
+
+                @if (_datos.Count == 0)
+                {
+                    <div class="alert alert-info">No se encontraron pensiones para el año @_anio.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-striped table-bordered align-middle table-sm">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Alumno</th>
+                                    @foreach (var mes in _meses)
+                                    {
+                                        <th class="text-center">@mes</th>
+                                    }
+                                    <th class="text-center">Monto/Mes</th>
+                                    <th class="text-center">Total Pagado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{ int i = 1; }
+                                @foreach (var d in _datos)
+                                {
+                                    <tr>
+                                        <td>@i</td>
+                                        <td>@d.NombreAlumno</td>
+                                        @foreach (var mes in _meses)
+                                        {
+                                            var estado = ObtenerEstado(d, mes);
+                                            <td class="text-center">
+                                                @if (estado == "Cancelado")
+                                                {
+                                                    <span class="badge bg-success">C</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary">P</span>
+                                                }
+                                            </td>
+                                        }
+                                        <td class="text-center">Bs. @d.Monto</td>
+                                        <td class="text-center fw-bold text-success">Bs. @d.TotalPagado</td>
+                                    </tr>
+                                    i++;
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-2 small text-muted">
+                        <span class="badge bg-success me-1">C</span> Cancelado &nbsp;
+                        <span class="badge bg-secondary me-1">P</span> Pendiente
+                    </div>
+                }
+            }
+
+        </div>
+    </div>
+</div>
+
+@code {
+    private string _anio = DateTime.Now.Year.ToString();
+    private bool _cargando;
+    private string? _mensajeError;
+    private List<ReportePensionAnioDto>? _datos;
+
+    private static readonly string[] _meses =
+    {
+        "Feb", "Mar", "Abr", "May", "Jun",
+        "Jul", "Ago", "Sep", "Oct", "Nov"
+    };
+
+    private static readonly string[] _mesesCompletos =
+    {
+        "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+        "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre"
+    };
+
+    private async Task GenerarReporte()
+    {
+        if (string.IsNullOrWhiteSpace(_anio))
+        {
+            _mensajeError = "Ingrese el año.";
+            return;
+        }
+
+        _cargando = true;
+        _mensajeError = null;
+        _datos = null;
+
+        try
+        {
+            _datos = await ReportesService.GetPensionesPorAnioAsync(_anio) ?? new();
+        }
+        catch
+        {
+            _mensajeError = "Error al generar el reporte.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private string ObtenerEstado(ReportePensionAnioDto d, string mesCorto) => mesCorto switch
+    {
+        "Feb" => d.Febrero    ?? "Pendiente",
+        "Mar" => d.Marzo      ?? "Pendiente",
+        "Abr" => d.Abril      ?? "Pendiente",
+        "May" => d.Mayo       ?? "Pendiente",
+        "Jun" => d.Junio      ?? "Pendiente",
+        "Jul" => d.Julio      ?? "Pendiente",
+        "Ago" => d.Agosto     ?? "Pendiente",
+        "Sep" => d.Septiembre ?? "Pendiente",
+        "Oct" => d.Octubre    ?? "Pendiente",
+        "Nov" => d.Noviembre  ?? "Pendiente",
+        _     => "Pendiente"
+    };
+}

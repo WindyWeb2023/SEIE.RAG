@@ -1,0 +1,261 @@
+@page "/calificaciones/practica/{CursoId:int}"
+@attribute [Authorize(Roles = "Administrador,Académico")]
+@inject CalificacionesApiService CalificacionesApiService
+@inject CursosApiService CursosApiService
+@inject InscripcionesApiService InscripcionesApiService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Registrar Práctica — SEIE</PageTitle>
+
+<div class="container-fluid mt-4">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <div>
+                <h3 class="card-title mb-0">
+                    <i class="bi bi-pencil-square me-2"></i>Registrar Prácticas
+                </h3>
+                @if (_curso != null)
+                {
+                    <small class="text-muted">
+                        @_curso.NombreCurso — @_curso.NombreDocente — Aula: @_curso.Aula
+                    </small>
+                }
+            </div>
+            <button class="btn btn-secondary" @onclick="Volver">
+                <i class="bi bi-arrow-left me-1"></i> Volver
+            </button>
+        </div>
+        <div class="card-body">
+
+            @if (_cargando)
+            {
+                <div class="text-center py-4">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                </div>
+            }
+            else
+            {
+                @if (_errorGlobal != null)
+                {
+                    <div class="alert alert-danger" role="alert">
+                        <i class="bi bi-exclamation-triangle me-2"></i>@_errorGlobal
+                        <button type="button" class="btn-close float-end" @onclick="() => _errorGlobal = null"></button>
+                    </div>
+                }
+
+                @if (_inscripciones?.Any() == true)
+                {
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm align-middle">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th style="min-width:160px">Alumno</th>
+                                    <th class="text-center" style="min-width:90px">Nota 1</th>
+                                    <th class="text-center" style="min-width:90px">Nota 2</th>
+                                    <th class="text-center" style="min-width:90px">Nota 3</th>
+                                    <th class="text-center" style="min-width:90px">Nota 4</th>
+                                    <th class="text-center" style="min-width:90px">Promedio</th>
+                                    <th class="text-center" style="min-width:90px">Ponderado (5%)</th>
+                                    <th class="text-center" style="min-width:90px">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var ins in _inscripciones)
+                                {
+                                    var alumnoId = ins.IdAlumno;
+                                    var notas = _notas[alumnoId];
+                                    var msg = _mensajes.GetValueOrDefault(alumnoId);
+                                    var esError = _esError.GetValueOrDefault(alumnoId);
+                                    var guardando = _guardando.GetValueOrDefault(alumnoId);
+                                    var errores = _erroresNota.GetValueOrDefault(alumnoId);
+
+                                    <tr>
+                                        <td>@ins.NombreAlumno</td>
+                                        @for (int i = 0; i < 4; i++)
+                                        {
+                                            var idx = i;
+                                            <td class="p-1">
+                                                <input type="number" class="form-control form-control-sm text-center @(errores != null && errores[idx] != null ? "is-invalid" : "")"
+                                                       min="0" max="100" step="0.01"
+                                                       value="@notas[idx]"
+                                                       @onchange="e => OnNotaChanged(alumnoId, idx, e.Value?.ToString() ?? string.Empty)" />
+                                                @if (errores != null && errores[idx] != null)
+                                                {
+                                                    <div class="invalid-feedback d-block">@errores[idx]</div>
+                                                }
+                                            </td>
+                                        }
+                                        <td class="text-center fw-bold">
+                                            @CalcularPromedio(notas).ToString("F2")
+                                        </td>
+                                        <td class="text-center fw-bold text-primary">
+                                            @CalcularPonderado(notas).ToString("F2")
+                                        </td>
+                                        <td class="text-center">
+                                            <button class="btn btn-sm btn-primary"
+                                                    @onclick="() => GuardarFila(alumnoId)"
+                                                    disabled="@guardando">
+                                                @if (guardando)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                                                }
+                                                else
+                                                {
+                                                    <i class="bi bi-save me-1"></i>
+                                                }
+                                                Guardar
+                                            </button>
+                                            @if (msg != null)
+                                            {
+                                                <div class="mt-1">
+                                                    <span class="badge @(esError ? "bg-danger" : "bg-success")">@msg</span>
+                                                </div>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-info">
+                        No hay alumnos inscritos en este curso.
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int CursoId { get; set; }
+
+    private CursoDto? _curso;
+    private List<InscripcionDto>? _inscripciones;
+    // alumnoId → PracticaDto existente
+    private Dictionary<int, PracticaDto?> _existentes = new();
+    // alumnoId → decimal[4] con las 4 notas
+    private Dictionary<int, decimal[]> _notas = new();
+    // alumnoId → string?[4] con errores de validación por nota
+    private Dictionary<int, string?[]> _erroresNota = new();
+    private Dictionary<int, string?> _mensajes = new();
+    private Dictionary<int, bool> _esError = new();
+    private Dictionary<int, bool> _guardando = new();
+
+    private bool _cargando;
+    private string? _errorGlobal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cargando = true;
+        try
+        {
+            _curso = await CursosApiService.GetByIdAsync(CursoId);
+            _inscripciones = await InscripcionesApiService.GetByCursoAsync(CursoId) ?? new();
+
+            foreach (var ins in _inscripciones)
+            {
+                var id = ins.IdAlumno;
+                _guardando[id] = false;
+                _mensajes[id] = null;
+                _esError[id] = false;
+                _erroresNota[id] = new string?[4];
+
+                PracticaDto? existente = null;
+                try
+                {
+                    existente = await CalificacionesApiService.GetPracticaAsync(id, CursoId.ToString());
+                }
+                catch { /* no existe aún */ }
+
+                _existentes[id] = existente;
+                _notas[id] = existente != null
+                    ? new[] { existente.NotaPrac1, existente.NotaPrac2, existente.NotaPrac3, existente.NotaPrac4 }
+                    : new decimal[] { 0, 0, 0, 0 };
+            }
+        }
+        catch
+        {
+            _errorGlobal = "Error al cargar los datos del curso.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private void OnNotaChanged(int alumnoId, int idx, string valor)
+    {
+        _erroresNota[alumnoId][idx] = null;
+        if (decimal.TryParse(valor, System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var n))
+        {
+            if (n < 0 || n > 100)
+                _erroresNota[alumnoId][idx] = "Rango válido: 0–100";
+            else
+                _notas[alumnoId][idx] = n;
+        }
+        else
+        {
+            _erroresNota[alumnoId][idx] = "Valor inválido";
+        }
+    }
+
+    private async Task GuardarFila(int alumnoId)
+    {
+        // Validar antes de guardar
+        var errores = _erroresNota[alumnoId];
+        if (errores.Any(e => e != null)) return;
+
+        _guardando[alumnoId] = true;
+        _mensajes[alumnoId] = null;
+        _esError[alumnoId] = false;
+
+        try
+        {
+            var notas = _notas[alumnoId];
+
+            if (_existentes.TryGetValue(alumnoId, out var existente) && existente != null)
+            {
+                var dto = new ActualizarPracticaDto(notas[0], notas[1], notas[2], notas[3]);
+                var result = await CalificacionesApiService.ActualizarPracticaAsync(existente.IdPractica, dto);
+                _existentes[alumnoId] = result;
+                _mensajes[alumnoId] = "Guardado";
+            }
+            else
+            {
+                var dto = new CrearPracticaDto(alumnoId, CursoId.ToString(),
+                    notas[0], notas[1], notas[2], notas[3]);
+                var result = await CalificacionesApiService.CrearPracticaAsync(dto);
+                _existentes[alumnoId] = result;
+                _mensajes[alumnoId] = "Guardado";
+            }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            _esError[alumnoId] = true;
+            _mensajes[alumnoId] = "Nota fuera del rango permitido (0–100)";
+        }
+        catch
+        {
+            _esError[alumnoId] = true;
+            _mensajes[alumnoId] = "Error al guardar";
+        }
+        finally
+        {
+            _guardando[alumnoId] = false;
+        }
+    }
+
+    private static decimal CalcularPromedio(decimal[] notas)
+        => notas.Length == 4 ? Math.Round((notas[0] + notas[1] + notas[2] + notas[3]) / 4m, 2) : 0;
+
+    private static decimal CalcularPonderado(decimal[] notas)
+        => Math.Round(CalcularPromedio(notas) * 0.05m, 2);
+
+    private void Volver() => NavigationManager.NavigateTo("/calificaciones");
+}

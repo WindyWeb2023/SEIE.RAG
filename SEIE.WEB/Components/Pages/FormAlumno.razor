@@ -1,0 +1,396 @@
+@page "/alumnos/nuevo"
+@page "/alumnos/editar/{id:int}"
+@attribute [Authorize(Roles = "Administrador,Secretaria")]
+@inject AlumnosApiService AlumnosApiService
+@inject NavigationManager NavigationManager
+@inject CatalogosApiService CatalogosApiService
+
+<PageTitle>@(_editando ? "Editar Alumno" : "Nuevo Alumno") — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title mb-0">
+                        <i class="bi bi-person-@(_editando ? "gear" : "plus") me-2"></i>
+                        @(_editando ? "Editar Alumno" : "Nuevo Alumno")
+                    </h3>
+                </div>
+                <div class="card-body">
+                    @if (_cargando)
+                    {
+                        <div class="text-center py-4">
+                            <div class="spinner-border" role="status">
+                                <span class="visually-hidden">Cargando...</span>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        @if (_error != null)
+                        {
+                            <div class="alert alert-danger" role="alert">
+                                <i class="bi bi-exclamation-triangle me-2"></i>@_error
+                                <button type="button" class="btn-close float-end" @onclick="LimpiarError"></button>
+                            </div>
+                        }
+
+                        <EditForm Model="_formularioModel" OnValidSubmit="Guardar">
+                            <DataAnnotationsValidator />
+
+                            <h6 class="text-muted mb-3">Información Personal</h6>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Nombre <span class="text-danger">*</span></label>
+                                        <InputText class="form-control" @bind-Value="_formularioModel.NombreAlum" />
+                                        <ValidationMessage For="() => _formularioModel.NombreAlum" class="text-danger small" />
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Apellido <span class="text-danger">*</span></label>
+                                        <InputText class="form-control" @bind-Value="_formularioModel.ApellidoAlumn" />
+                                        <ValidationMessage For="() => _formularioModel.ApellidoAlumn" class="text-danger small" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">CI <span class="text-danger">*</span></label>
+                                        <InputNumber class="form-control" @bind-Value="_formularioModel.CiAlum" />
+                                        <ValidationMessage For="() => _formularioModel.CiAlum" class="text-danger small" />
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Teléfono</label>
+                                        <InputNumber class="form-control" @bind-Value="_formularioModel.Telefono" />
+                                        <ValidationMessage For="() => _formularioModel.Telefono" class="text-danger small" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <hr class="my-3" />
+                            <h6 class="text-muted mb-3">Información Académica</h6>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Filial <span class="text-danger">*</span></label>
+                                        <InputSelect class="form-select" @bind-Value="_formularioModel.IdFilial">
+                                            <option value="0">— Seleccione una filial —</option>
+                                            @if (_filiales != null)
+                                            {
+                                                @foreach (var filial in _filiales)
+                                                {
+                                                    <option value="@filial.IdFilial">@filial.NombreFilial</option>
+                                                }
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _formularioModel.IdFilial" class="text-danger small" />
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Idioma <span class="text-danger">*</span></label>
+                                        <InputSelect class="form-select" @bind-Value="_formularioModel.IdIdioma">
+                                            <option value="0">— Seleccione un idioma —</option>
+                                            @if (_idiomas != null)
+                                            {
+                                                @foreach (var idioma in _idiomas)
+                                                {
+                                                    <option value="@idioma.IdIdioma">@idioma.NombreIdioma</option>
+                                                }
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _formularioModel.IdIdioma" class="text-danger small" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Grado <span class="text-danger">*</span></label>
+                                        <InputSelect class="form-select" @bind-Value="_formularioModel.IdGrado">
+                                            <option value="0">— Seleccione un grado —</option>
+                                            @if (_grados != null)
+                                            {
+                                                @foreach (var grado in _grados)
+                                                {
+                                                    <option value="@grado.IdGrado">@grado.NombreGrado</option>
+                                                }
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _formularioModel.IdGrado" class="text-danger small" />
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Beca</label>
+                                        <InputSelect class="form-select" @bind-Value="_formularioModel.IdBeca">
+                                            <option value="">Sin beca</option>
+                                            @if (_becas != null)
+                                            {
+                                                @foreach (var beca in _becas)
+                                                {
+                                                    <option value="@beca.IdBeca">@beca.NombreBeca (@beca.Descuento%)</option>
+                                                }
+                                            }
+                                        </InputSelect>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <hr class="my-3" />
+                            <h6 class="text-muted mb-3">Información de Matrícula</h6>
+
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label class="form-label">Matrícula</label>
+                                        <InputNumber class="form-control" @bind-Value="_formularioModel.Matricula" />
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label class="form-label">Fecha de Inscripción</label>
+                                        <InputDate class="form-control" @bind-Value="_fechaInscripcion" />
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label class="form-label">Curso</label>
+                                        <InputText class="form-control" @bind-Value="_formularioModel.Curso" placeholder="Ej: 2024-A" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-between mt-3">
+                                <button type="button" class="btn btn-secondary" @onclick="Cancelar">
+                                    <i class="bi bi-arrow-left me-1"></i> Cancelar
+                                </button>
+                                <button type="submit" class="btn btn-primary" disabled="@_guardando">
+                                    @if (_guardando)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-1"></span>
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-check-lg me-1"></i>
+                                    }
+                                    @(_editando ? "Actualizar" : "Guardar")
+                                </button>
+                            </div>
+                        </EditForm>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int? id { get; set; }
+
+    private bool _editando;
+    private bool _cargando;
+    private bool _guardando;
+    private string? _error;
+
+    // Modelo del formulario con validaciones
+    private AlumnoFormModel _formularioModel = new();
+
+    // Fecha separada como DateTime? para que InputDate funcione correctamente
+    private DateTime? _fechaInscripcion = DateTime.Today;
+
+    private List<FilialDto>? _filiales;
+    private List<IdiomaDto>? _idiomas;
+    private List<GradoDto>? _grados;
+    private List<BecaDto>? _becas;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _editando = id.HasValue;
+        _cargando = true;
+        _error = null;
+        _formularioModel = new AlumnoFormModel();
+        _fechaInscripcion = DateTime.Today;
+
+        try
+        {
+            // Cargar catálogos primero (necesarios para resolver IDs en modo edición)
+            await CargarCatalogos();
+
+            if (_editando)
+                await CargarAlumno();
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private async Task CargarCatalogos()
+    {
+        try
+        {
+            _filiales = await CatalogosApiService.GetFilialesAsync() ?? new();
+            _idiomas = await CatalogosApiService.GetIdiomasAsync() ?? new();
+            _grados = await CatalogosApiService.GetGradosAsync() ?? new();
+            _becas = await CatalogosApiService.GetBecasAsync() ?? new();
+        }
+        catch
+        {
+            _error = "Error al cargar los catálogos. Intente recargar la página.";
+        }
+    }
+
+    private async Task CargarAlumno()
+    {
+        if (!id.HasValue) return;
+
+        try
+        {
+            var alumno = await AlumnosApiService.GetByIdAsync(id.Value);
+            if (alumno == null)
+            {
+                _error = "Alumno no encontrado.";
+                return;
+            }
+
+            _formularioModel.NombreAlum = alumno.NombreAlum;
+            _formularioModel.ApellidoAlumn = alumno.ApellidoAlumn;
+            _formularioModel.CiAlum = alumno.CiAlum;
+            _formularioModel.Curso = alumno.Curso ?? string.Empty;
+
+            // Resolver IDs desde los catálogos usando los nombres del DTO
+            _formularioModel.IdFilial = _filiales?.FirstOrDefault(f => f.NombreFilial == alumno.NombreFilial)?.IdFilial ?? 0;
+            _formularioModel.IdIdioma = _idiomas?.FirstOrDefault(i => i.NombreIdioma == alumno.NombreIdioma)?.IdIdioma ?? 0;
+            _formularioModel.IdGrado = _grados?.FirstOrDefault(g => g.NombreGrado == alumno.NombreGrado)?.IdGrado ?? 0;
+            _formularioModel.IdBeca = _becas?.FirstOrDefault(b => b.NombreBeca == alumno.NombreBeca)?.IdBeca;
+
+            // Parsear la fecha de inscripción
+            if (DateTime.TryParse(alumno.FechaInscripcion, out var fecha))
+                _fechaInscripcion = fecha;
+        }
+        catch
+        {
+            _error = "Error al cargar los datos del alumno.";
+        }
+    }
+
+    private async Task Guardar()
+    {
+        _guardando = true;
+        _error = null;
+
+        // Convertir la fecha al formato string esperado por la API
+        _formularioModel.FechaInscripcion = _fechaInscripcion?.ToString("yyyy-MM-dd")
+            ?? DateTime.Today.ToString("yyyy-MM-dd");
+
+        try
+        {
+            HttpResponseMessage response;
+
+            if (_editando && id.HasValue)
+            {
+                var actualizarDto = new ActualizarAlumnoDto
+                {
+                    NombreAlum = _formularioModel.NombreAlum,
+                    ApellidoAlumn = _formularioModel.ApellidoAlumn,
+                    CiAlum = _formularioModel.CiAlum,
+                    IdGrado = _formularioModel.IdGrado,
+                    Telefono = _formularioModel.Telefono,
+                    IdFilial = _formularioModel.IdFilial,
+                    Matricula = _formularioModel.Matricula,
+                    FechaInscripcion = _formularioModel.FechaInscripcion,
+                    IdBeca = _formularioModel.IdBeca,
+                    Curso = _formularioModel.Curso,
+                    IdIdioma = _formularioModel.IdIdioma
+                };
+                response = await AlumnosApiService.ActualizarAsync(id.Value, actualizarDto);
+            }
+            else
+            {
+                var crearDto = new CrearAlumnoDto
+                {
+                    NombreAlum = _formularioModel.NombreAlum,
+                    ApellidoAlumn = _formularioModel.ApellidoAlumn,
+                    CiAlum = _formularioModel.CiAlum,
+                    IdGrado = _formularioModel.IdGrado,
+                    Telefono = _formularioModel.Telefono,
+                    IdFilial = _formularioModel.IdFilial,
+                    Matricula = _formularioModel.Matricula,
+                    FechaInscripcion = _formularioModel.FechaInscripcion,
+                    IdBeca = _formularioModel.IdBeca,
+                    Curso = _formularioModel.Curso,
+                    IdIdioma = _formularioModel.IdIdioma
+                };
+                response = await AlumnosApiService.CrearAsync(crearDto);
+            }
+
+            if (response.IsSuccessStatusCode)
+            {
+                NavigationManager.NavigateTo("/alumnos");
+            }
+            else
+            {
+                _error = response.StatusCode switch
+                {
+                    System.Net.HttpStatusCode.Conflict => "Ya existe un alumno con este CI.",
+                    System.Net.HttpStatusCode.NotFound => "Alguno de los catálogos seleccionados no existe.",
+                    System.Net.HttpStatusCode.BadRequest => "Datos inválidos. Verifique los campos.",
+                    System.Net.HttpStatusCode.Forbidden => "No tiene permisos para realizar esta acción.",
+                    _ => "Error al guardar el alumno."
+                };
+            }
+        }
+        catch
+        {
+            _error = "Error al guardar el alumno.";
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void Cancelar() => NavigationManager.NavigateTo("/alumnos");
+    private void LimpiarError() => _error = null;
+
+    // Modelo interno del formulario con validaciones
+    private class AlumnoFormModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El nombre es requerido.")]
+        [System.ComponentModel.DataAnnotations.MaxLength(100, ErrorMessage = "El nombre no puede superar 100 caracteres.")]
+        public string NombreAlum { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El apellido es requerido.")]
+        [System.ComponentModel.DataAnnotations.MaxLength(100, ErrorMessage = "El apellido no puede superar 100 caracteres.")]
+        public string ApellidoAlumn { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Range(1, int.MaxValue, ErrorMessage = "El CI debe ser un número positivo.")]
+        public int CiAlum { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Range(1, int.MaxValue, ErrorMessage = "Seleccione una filial.")]
+        public int IdFilial { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Range(1, int.MaxValue, ErrorMessage = "Seleccione un idioma.")]
+        public int IdIdioma { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Range(1, int.MaxValue, ErrorMessage = "Seleccione un grado.")]
+        public int IdGrado { get; set; }
+
+        public int? IdBeca { get; set; }
+        public int Telefono { get; set; }
+        public int Matricula { get; set; }
+        public string FechaInscripcion { get; set; } = string.Empty;
+        public string Curso { get; set; } = string.Empty;
+    }
+}

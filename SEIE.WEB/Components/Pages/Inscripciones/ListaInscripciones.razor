@@ -1,0 +1,156 @@
+@page "/inscripciones"
+@attribute [Authorize(Roles = "Administrador,Secretaria")]
+@inject CursosApiService CursosApiService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Inscripciones — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title mb-0">
+                <i class="bi bi-clipboard-check me-2"></i>Gestión de Inscripciones
+            </h3>
+        </div>
+        <div class="card-body">
+            @if (_cargando)
+            {
+                <div class="text-center py-4">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                </div>
+            }
+            else
+            {
+                @if (_error != null)
+                {
+                    <div class="alert alert-danger" role="alert">
+                        <i class="bi bi-exclamation-triangle me-2"></i>@_error
+                        <button type="button" class="btn-close float-end" @onclick="() => _error = null"></button>
+                    </div>
+                }
+
+                <p class="text-muted mb-3">
+                    Seleccione un curso para ver los alumnos inscritos o inscribir nuevos alumnos.
+                </p>
+
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Curso</th>
+                                <th>Docente</th>
+                                <th>Módulo</th>
+                                <th>Horario</th>
+                                <th>Fechas</th>
+                                <th class="text-center">Inscritos</th>
+                                <th class="text-center">Cupos</th>
+                                <th class="text-center">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_cursos?.Any() == true)
+                            {
+                                @foreach (var curso in _cursos)
+                                {
+                                    <tr>
+                                        <td>
+                                            <strong>@curso.NombreCurso</strong>
+                                            <br /><small class="text-muted">Aula: @curso.Aula</small>
+                                        </td>
+                                        <td>@curso.NombreDocente</td>
+                                        <td>@curso.NombreModulo</td>
+                                        <td>
+                                            @curso.Turno
+                                            <br /><small class="text-muted">@curso.Hora</small>
+                                        </td>
+                                        <td>
+                                            <small>
+                                                Inicio: @curso.FechaIni<br />
+                                                Fin: @curso.FechaFin
+                                            </small>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-secondary fs-6">@curso.AlumnosInscritos</span>
+                                        </td>
+                                        <td class="text-center">
+                                            @if (curso.CuposDisponibles > 0)
+                                            {
+                                                <span class="badge bg-success fs-6">@curso.CuposDisponibles</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger">Lleno</span>
+                                            }
+                                        </td>
+                                        <td class="text-center">
+                                            <button class="btn btn-sm btn-outline-info me-1"
+                                                    @onclick="@(() => VerAlumnos(curso.IdAula))"
+                                                    title="Ver alumnos inscritos">
+                                                <i class="bi bi-people"></i> Ver alumnos
+                                            </button>
+                                            @if (curso.CuposDisponibles > 0)
+                                            {
+                                                <button class="btn btn-sm btn-outline-success"
+                                                        @onclick="@(() => InscribirAlumno(curso.IdAula))"
+                                                        title="Inscribir alumno">
+                                                    <i class="bi bi-person-plus"></i> Inscribir
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <button class="btn btn-sm btn-outline-secondary" disabled
+                                                        title="Curso lleno">
+                                                    <i class="bi bi-person-plus"></i> Lleno
+                                                </button>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="8" class="text-center text-muted py-4">
+                                        <i class="bi bi-info-circle me-2"></i>
+                                        No hay cursos disponibles. Primero registre un curso.
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<CursoDto>? _cursos;
+    private bool _cargando;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cargando = true;
+        try
+        {
+            _cursos = await CursosApiService.GetAllAsync();
+        }
+        catch
+        {
+            _error = "Error al cargar los cursos.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private void VerAlumnos(int cursoId) =>
+        NavigationManager.NavigateTo($"/cursos/{cursoId}/alumnos");
+
+    private void InscribirAlumno(int cursoId) =>
+        NavigationManager.NavigateTo($"/cursos/{cursoId}/inscribir");
+}

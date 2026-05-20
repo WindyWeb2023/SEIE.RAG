@@ -1,0 +1,324 @@
+@page "/ventas/historial"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Administrador,Cajero,Alumno")]
+@inject VentasApiService VentasService
+@inject AlumnosApiService AlumnosService
+@inject AuthenticationStateProvider AuthStateProvider
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+
+<PageTitle>Historial de Ventas — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-clock-history me-2"></i>Historial de Ventas</h3>
+        </div>
+        <div class="card-body">
+
+            <!-- Mensajes -->
+            @if (_mensajeError != null)
+            {
+                <div class="alert alert-danger alert-dismissible" role="alert">
+                    <i class="bi bi-exclamation-triangle me-2"></i>@_mensajeError
+                    <button type="button" class="btn-close" @onclick="() => _mensajeError = null"></button>
+                </div>
+            }
+
+            <!-- Tabs -->
+            <ul class="nav nav-tabs mb-4">
+                <li class="nav-item">
+                    <button class="nav-link @(_tabActiva == 1 ? "active" : "")" @onclick="() => CambiarTab(1)">
+                        <i class="bi bi-person me-1"></i>Historial por Alumno
+                    </button>
+                </li>
+                <AuthorizeView Roles="Administrador,Cajero">
+                    <Authorized>
+                        <li class="nav-item">
+                            <button class="nav-link @(_tabActiva == 2 ? "active" : "")" @onclick="() => CambiarTab(2)">
+                                <i class="bi bi-calendar-range me-1"></i>Reporte por Fechas
+                            </button>
+                        </li>
+                    </Authorized>
+                </AuthorizeView>
+            </ul>
+
+            <!-- Tab 1: Historial por Alumno -->
+            @if (_tabActiva == 1)
+            {
+                <AuthorizeView Roles="Administrador,Cajero">
+                    <Authorized>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-4">
+                                <label class="form-label">CI del Alumno</label>
+                                <input class="form-control" type="number" @bind="_ciBusqueda"
+                                       placeholder="Ingrese CI" @onkeydown="OnCiKeyDown" />
+                            </div>
+                            <div class="col-md-3 d-flex align-items-end">
+                                <button class="btn btn-primary w-100" @onclick="BuscarHistorial" disabled="@_cargandoHistorial">
+                                    @if (_cargandoHistorial)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-1"></span>
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-search me-1"></i>
+                                    }
+                                    Buscar
+                                </button>
+                            </div>
+                        </div>
+                    </Authorized>
+                </AuthorizeView>
+
+                @if (_cargandoHistorial)
+                {
+                    <div class="text-center py-4">
+                        <span class="spinner-border text-primary"></span>
+                        <p class="mt-2 text-muted">Cargando historial...</p>
+                    </div>
+                }
+                else if (_ventasAlumno != null)
+                {
+                    @if (_alumnoHistorial != null)
+                    {
+                        <div class="card bg-light mb-3">
+                            <div class="card-body py-2">
+                                <strong>Alumno:</strong> @_alumnoHistorial.NombreAlum @_alumnoHistorial.ApellidoAlumn
+                                &nbsp;|&nbsp;<strong>CI:</strong> @_alumnoHistorial.CiAlum
+                            </div>
+                        </div>
+                    }
+
+                    @if (_ventasAlumno.Count == 0)
+                    {
+                        <div class="alert alert-info">No se encontraron ventas para este alumno.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-striped table-bordered align-middle">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Libro</th>
+                                        <th>Fecha</th>
+                                        <th class="text-end">Precio</th>
+                                        <th class="text-end">Cantidad</th>
+                                        <th class="text-end">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var v in _ventasAlumno)
+                                    {
+                                        <tr>
+                                            <td>@v.NombreLibro</td>
+                                            <td>@v.Fecha</td>
+                                            <td class="text-end">Bs. @v.Precio</td>
+                                            <td class="text-end">@v.Cantidad</td>
+                                            <td class="text-end fw-bold">Bs. @v.Total</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                }
+            }
+
+            <!-- Tab 2: Reporte por Fechas -->
+            @if (_tabActiva == 2)
+            {
+                <div class="row g-3 mb-4">
+                    <div class="col-md-3">
+                        <label class="form-label">Fecha Inicio (dd/MM/yyyy)</label>
+                        <input class="form-control" type="text" @bind="_fechaInicio" placeholder="01/01/2025" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Fecha Fin (dd/MM/yyyy)</label>
+                        <input class="form-control" type="text" @bind="_fechaFin" placeholder="31/12/2025" />
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <button class="btn btn-primary w-100" @onclick="CargarReporte" disabled="@_cargandoReporte">
+                            @if (_cargandoReporte)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-bar-chart me-1"></i>
+                            }
+                            Generar Reporte
+                        </button>
+                    </div>
+                </div>
+
+                @if (_cargandoReporte)
+                {
+                    <div class="text-center py-4">
+                        <span class="spinner-border text-primary"></span>
+                        <p class="mt-2 text-muted">Cargando reporte...</p>
+                    </div>
+                }
+                else if (_reporte != null)
+                {
+                    @if (_reporte.Ventas.Count == 0)
+                    {
+                        <div class="alert alert-info">No se encontraron ventas en el rango de fechas indicado.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-striped table-bordered align-middle">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Alumno</th>
+                                        <th>Libro</th>
+                                        <th>Fecha</th>
+                                        <th class="text-end">Cantidad</th>
+                                        <th class="text-end">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var v in _reporte.Ventas)
+                                    {
+                                        <tr>
+                                            <td>@v.NombreAlumno</td>
+                                            <td>@v.NombreLibro</td>
+                                            <td>@v.Fecha</td>
+                                            <td class="text-end">@v.Cantidad</td>
+                                            <td class="text-end">Bs. @v.Total</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                                <tfoot class="table-secondary">
+                                    <tr>
+                                        <td colspan="4" class="text-end fw-bold">Gran Total:</td>
+                                        <td class="text-end fw-bold text-primary fs-5">Bs. @_reporte.GranTotal</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    }
+                }
+            }
+
+        </div>
+    </div>
+</div>
+
+@code {
+    private int _tabActiva = 1;
+    private string? _mensajeError;
+
+    // Tab 1 — Historial por alumno
+    private int _ciBusqueda;
+    private bool _cargandoHistorial;
+    private AlumnoDto? _alumnoHistorial;
+    private List<VentaDto>? _ventasAlumno;
+
+    // Tab 2 — Reporte por fechas
+    private string _fechaInicio = string.Empty;
+    private string _fechaFin = string.Empty;
+    private bool _cargandoReporte;
+    private ReporteVentasDto? _reporte;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var isAlumno = authState.User.IsInRole("Alumno");
+
+        if (isAlumno)
+        {
+            var idUsuario = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (int.TryParse(idUsuario, out var alumnoId))
+            {
+                _cargandoHistorial = true;
+                try
+                {
+                    _alumnoHistorial = await AlumnosService.GetByIdAsync(alumnoId);
+                    _ventasAlumno = await VentasService.GetByAlumnoAsync(alumnoId) ?? new();
+                }
+                catch
+                {
+                    _mensajeError = "Error al cargar el historial de ventas.";
+                }
+                finally
+                {
+                    _cargandoHistorial = false;
+                }
+            }
+        }
+    }
+
+    private void CambiarTab(int tab)
+    {
+        _tabActiva = tab;
+        _mensajeError = null;
+    }
+
+    private async Task OnCiKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await BuscarHistorial();
+    }
+
+    private async Task BuscarHistorial()
+    {
+        if (_ciBusqueda <= 0)
+        {
+            _mensajeError = "Ingrese un CI válido.";
+            return;
+        }
+
+        _cargandoHistorial = true;
+        _mensajeError = null;
+        _ventasAlumno = null;
+        _alumnoHistorial = null;
+
+        try
+        {
+            _alumnoHistorial = await AlumnosService.GetByCiAsync(_ciBusqueda);
+            if (_alumnoHistorial == null)
+            {
+                _mensajeError = $"No se encontró ningún alumno con CI {_ciBusqueda}.";
+                return;
+            }
+
+            _ventasAlumno = await VentasService.GetByAlumnoAsync(_alumnoHistorial.IdAlumno) ?? new();
+        }
+        catch
+        {
+            _mensajeError = "Error al cargar el historial de ventas.";
+        }
+        finally
+        {
+            _cargandoHistorial = false;
+        }
+    }
+
+    private async Task CargarReporte()
+    {
+        if (string.IsNullOrWhiteSpace(_fechaInicio) || string.IsNullOrWhiteSpace(_fechaFin))
+        {
+            _mensajeError = "Ingrese las fechas de inicio y fin.";
+            return;
+        }
+
+        _cargandoReporte = true;
+        _mensajeError = null;
+        _reporte = null;
+
+        try
+        {
+            _reporte = await VentasService.GetReporteAsync(_fechaInicio, _fechaFin);
+        }
+        catch
+        {
+            _mensajeError = "Error al cargar el reporte de ventas.";
+        }
+        finally
+        {
+            _cargandoReporte = false;
+        }
+    }
+}

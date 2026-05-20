@@ -1,0 +1,233 @@
+@page "/cursos/{cursoId:int}/inscribir"
+@attribute [Authorize(Roles = "Administrador,Secretaria")]
+@inject CursosApiService CursosApiService
+@inject AlumnosApiService AlumnosApiService
+@inject InscripcionesApiService InscripcionesApiService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Inscribir Alumno — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div>
+                        <h3 class="card-title mb-0">
+                            <i class="bi bi-person-plus me-2"></i>Inscribir Alumno
+                        </h3>
+                        @if (_curso != null)
+                        {
+                            <small class="text-muted">
+                                @_curso.NombreCurso — @_curso.NombreDocente — @_curso.NombreModulo
+                                &nbsp;|&nbsp; Cupos disponibles: <strong>@_curso.CuposDisponibles</strong>
+                            </small>
+                        }
+                    </div>
+                    <button class="btn btn-secondary" @onclick="Volver">
+                        <i class="bi bi-arrow-left me-1"></i> Volver
+                    </button>
+                </div>
+                <div class="card-body">
+                    @if (_cargandoCurso)
+                    {
+                        <div class="text-center py-4">
+                            <div class="spinner-border" role="status">
+                                <span class="visually-hidden">Cargando...</span>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        @if (_error != null)
+                        {
+                            <div class="alert alert-danger" role="alert">
+                                <i class="bi bi-exclamation-triangle me-2"></i>@_error
+                                <button type="button" class="btn-close float-end" @onclick="() => _error = null"></button>
+                            </div>
+                        }
+
+                        @if (_exito != null)
+                        {
+                            <div class="alert alert-success" role="alert">
+                                <i class="bi bi-check-circle me-2"></i>@_exito
+                                <button type="button" class="btn-close float-end" @onclick="() => _exito = null"></button>
+                            </div>
+                        }
+
+                        <!-- Búsqueda por CI -->
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">Buscar Alumno por CI</label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" placeholder="Ingrese el CI del alumno"
+                                       @bind="_ciBusqueda" @bind:event="oninput"
+                                       @onkeydown="OnKeyDown" />
+                                <button class="btn btn-outline-primary" @onclick="BuscarAlumno" disabled="@_buscando">
+                                    @if (_buscando)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-1"></span>
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-search me-1"></i>
+                                    }
+                                    Buscar
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Resultado de búsqueda -->
+                        @if (_alumnoEncontrado != null)
+                        {
+                            <div class="card border-primary mb-4">
+                                <div class="card-body">
+                                    <h6 class="card-title text-primary">
+                                        <i class="bi bi-person-check me-2"></i>Alumno Encontrado
+                                    </h6>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <p class="mb-1"><strong>Nombre:</strong> @_alumnoEncontrado.NombreAlum @_alumnoEncontrado.ApellidoAlumn</p>
+                                            <p class="mb-1"><strong>CI:</strong> @_alumnoEncontrado.CiAlum</p>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <p class="mb-1"><strong>Filial:</strong> @_alumnoEncontrado.NombreFilial</p>
+                                            <p class="mb-1"><strong>Idioma:</strong> @_alumnoEncontrado.NombreIdioma</p>
+                                        </div>
+                                    </div>
+                                    <div class="mt-3">
+                                        <button class="btn btn-success" @onclick="Inscribir" disabled="@_inscribiendo">
+                                            @if (_inscribiendo)
+                                            {
+                                                <span class="spinner-border spinner-border-sm me-1"></span>
+                                            }
+                                            else
+                                            {
+                                                <i class="bi bi-person-plus me-1"></i>
+                                            }
+                                            Inscribir en este Curso
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        else if (_busquedaRealizada)
+                        {
+                            <div class="alert alert-warning">
+                                <i class="bi bi-exclamation-circle me-2"></i>
+                                No se encontró ningún alumno con CI @_ciBusqueda.
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int CursoId { get; set; }
+
+    private CursoDto? _curso;
+    private bool _cargandoCurso;
+    private string? _error;
+    private string? _exito;
+
+    private int _ciBusqueda;
+    private bool _buscando;
+    private bool _busquedaRealizada;
+    private AlumnoDto? _alumnoEncontrado;
+    private bool _inscribiendo;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cargandoCurso = true;
+        try
+        {
+            _curso = await CursosApiService.GetByIdAsync(CursoId);
+        }
+        catch
+        {
+            _error = "Error al cargar los datos del curso.";
+        }
+        finally
+        {
+            _cargandoCurso = false;
+        }
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await BuscarAlumno();
+    }
+
+    private async Task BuscarAlumno()
+    {
+        if (_ciBusqueda <= 0) return;
+
+        _buscando = true;
+        _busquedaRealizada = false;
+        _alumnoEncontrado = null;
+        _error = null;
+        _exito = null;
+
+        try
+        {
+            _alumnoEncontrado = await AlumnosApiService.GetByCiAsync(_ciBusqueda);
+            _busquedaRealizada = true;
+        }
+        catch
+        {
+            _error = "Error al buscar el alumno.";
+        }
+        finally
+        {
+            _buscando = false;
+        }
+    }
+
+    private async Task Inscribir()
+    {
+        if (_alumnoEncontrado == null) return;
+
+        _inscribiendo = true;
+        _error = null;
+        _exito = null;
+
+        try
+        {
+            var dto = new CrearInscripcionDto(_alumnoEncontrado.IdAlumno, CursoId);
+            var response = await InscripcionesApiService.InscribirAsync(dto);
+
+            if (response.IsSuccessStatusCode)
+            {
+                _exito = $"{_alumnoEncontrado.NombreAlum} {_alumnoEncontrado.ApellidoAlumn} fue inscrito correctamente.";
+                _curso = await CursosApiService.GetByIdAsync(CursoId);
+                _alumnoEncontrado = null;
+                _busquedaRealizada = false;
+                _ciBusqueda = 0;
+            }
+            else
+            {
+                var content = await response.Content.ReadAsStringAsync();
+                _error = response.StatusCode switch
+                {
+                    System.Net.HttpStatusCode.Conflict when content.Contains("lleno") => "El curso está lleno.",
+                    System.Net.HttpStatusCode.Conflict => "El alumno ya está inscrito en este curso.",
+                    System.Net.HttpStatusCode.NotFound => "El alumno o el curso no fue encontrado.",
+                    System.Net.HttpStatusCode.Forbidden => "No tiene permisos para realizar esta acción.",
+                    _ => "Error al inscribir al alumno."
+                };
+            }
+        }
+        catch
+        {
+            _error = "Error al inscribir al alumno.";
+        }
+        finally
+        {
+            _inscribiendo = false;
+        }
+    }
+
+    private void Volver() => NavigationManager.NavigateTo($"/cursos/{CursoId}/alumnos");
+}

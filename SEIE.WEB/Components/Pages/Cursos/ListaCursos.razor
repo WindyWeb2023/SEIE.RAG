@@ -1,0 +1,152 @@
+@page "/cursos"
+@attribute [Authorize(Roles = "Administrador,Secretaria,Académico")]
+@inject CursosApiService CursosApiService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Cursos — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title mb-0">
+                <i class="bi bi-book me-2"></i>Cursos
+            </h3>
+            <AuthorizeView Roles="Administrador,Secretaria">
+                <Authorized>
+                    <button class="btn btn-primary" @onclick="NuevoCurso">
+                        <i class="bi bi-plus-lg me-1"></i> Nuevo Curso
+                    </button>
+                </Authorized>
+            </AuthorizeView>
+        </div>
+        <div class="card-body">
+            @if (_cargando)
+            {
+                <div class="text-center py-4">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                </div>
+            }
+            else
+            {
+                @if (_error != null)
+                {
+                    <div class="alert alert-danger" role="alert">
+                        <i class="bi bi-exclamation-triangle me-2"></i>@_error
+                        <button type="button" class="btn-close float-end" @onclick="LimpiarError"></button>
+                    </div>
+                }
+
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Curso</th>
+                                <th>Docente</th>
+                                <th>Módulo</th>
+                                <th>Libro</th>
+                                <th>Horario</th>
+                                <th>Fechas</th>
+                                <th>Capacidad</th>
+                                <th>Inscritos</th>
+                                <th>Cupos</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_cursos?.Any() == true)
+                            {
+                                @foreach (var curso in _cursos)
+                                {
+                                    <tr>
+                                        <td>@curso.NombreCurso<br /><small class="text-muted">Aula: @curso.Aula</small></td>
+                                        <td>@curso.NombreDocente</td>
+                                        <td>@curso.NombreModulo</td>
+                                        <td>@curso.NombreLibro</td>
+                                        <td>@curso.Turno<br /><small class="text-muted">@curso.Hora</small></td>
+                                        <td><small>@curso.FechaIni<br />@curso.FechaFin</small></td>
+                                        <td class="text-center">@curso.Capacidad</td>
+                                        <td class="text-center">@curso.AlumnosInscritos</td>
+                                        <td class="text-center">
+                                            @if (curso.CuposDisponibles > 0)
+                                            {
+                                                <span class="badge bg-success">@curso.CuposDisponibles</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger">Lleno</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <AuthorizeView Roles="Administrador,Secretaria">
+                                                <Authorized>
+                                                    <button class="btn btn-sm btn-outline-primary me-1"
+                                                            @onclick="@(() => EditarCurso(curso.IdAula))"
+                                                            title="Editar">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </button>
+                                                </Authorized>
+                                            </AuthorizeView>
+                                            <button class="btn btn-sm btn-outline-info me-1"
+                                                    @onclick="@(() => VerAlumnos(curso.IdAula))"
+                                                    title="Ver Alumnos">
+                                                <i class="bi bi-people"></i>
+                                            </button>
+                                            <AuthorizeView Roles="Administrador,Secretaria">
+                                                <Authorized>
+                                                    <button class="btn btn-sm btn-outline-success"
+                                                            @onclick="@(() => InscribirAlumno(curso.IdAula))"
+                                                            title="Inscribir Alumno">
+                                                        <i class="bi bi-person-plus"></i>
+                                                    </button>
+                                                </Authorized>
+                                            </AuthorizeView>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="10" class="text-center text-muted py-4">
+                                        No se encontraron cursos
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<CursoDto>? _cursos;
+    private bool _cargando;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cargando = true;
+        try
+        {
+            _cursos = await CursosApiService.GetAllAsync();
+        }
+        catch
+        {
+            _error = "Error al cargar los cursos.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private void NuevoCurso() => NavigationManager.NavigateTo("/cursos/nuevo");
+    private void EditarCurso(int id) => NavigationManager.NavigateTo($"/cursos/editar/{id}");
+    private void VerAlumnos(int id) => NavigationManager.NavigateTo($"/cursos/{id}/alumnos");
+    private void InscribirAlumno(int id) => NavigationManager.NavigateTo($"/cursos/{id}/inscribir");
+    private void LimpiarError() => _error = null;
+}

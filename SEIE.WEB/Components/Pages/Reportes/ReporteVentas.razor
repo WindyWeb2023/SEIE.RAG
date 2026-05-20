@@ -1,0 +1,140 @@
+@page "/reportes/ventas"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Administrador,Cajero")]
+@inject ReportesApiService ReportesService
+
+<PageTitle>Reporte de Ventas — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-cart-fill me-2"></i>Reporte de Ventas por Rango de Fechas</h3>
+        </div>
+        <div class="card-body">
+
+            <!-- Filtro -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-3">
+                    <label class="form-label">Fecha Inicio (dd/MM/yyyy)</label>
+                    <input class="form-control" type="text" @bind="_fechaInicio" placeholder="01/01/2025" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Fecha Fin (dd/MM/yyyy)</label>
+                    <input class="form-control" type="text" @bind="_fechaFin" placeholder="31/12/2025" />
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button class="btn btn-primary w-100" @onclick="GenerarReporte" disabled="@_cargando">
+                        @if (_cargando)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-bar-chart me-1"></i>
+                        }
+                        Generar Reporte
+                    </button>
+                </div>
+            </div>
+
+            @if (_mensajeError != null)
+            {
+                <div class="alert alert-danger alert-dismissible" role="alert">
+                    <i class="bi bi-exclamation-triangle me-2"></i>@_mensajeError
+                    <button type="button" class="btn-close" @onclick="() => _mensajeError = null"></button>
+                </div>
+            }
+
+            @if (_cargando)
+            {
+                <div class="text-center py-4">
+                    <span class="spinner-border text-primary"></span>
+                    <p class="mt-2 text-muted">Cargando reporte...</p>
+                </div>
+            }
+            else if (_reporte != null)
+            {
+                @if (_reporte.Ventas.Count == 0)
+                {
+                    <div class="alert alert-info">No se encontraron ventas en el rango de fechas indicado.</div>
+                }
+                else
+                {
+                    <div class="mb-2 text-muted">@_reporte.Ventas.Count venta(s) encontrada(s)</div>
+                    <div class="table-responsive">
+                        <table class="table table-striped table-bordered align-middle">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Alumno</th>
+                                    <th>Libro</th>
+                                    <th>Fecha</th>
+                                    <th class="text-end">Cantidad</th>
+                                    <th class="text-end">Precio</th>
+                                    <th class="text-end">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{ int i = 1; }
+                                @foreach (var v in _reporte.Ventas)
+                                {
+                                    <tr>
+                                        <td>@i</td>
+                                        <td>@v.NombreAlumno</td>
+                                        <td>@v.NombreLibro</td>
+                                        <td>@v.Fecha</td>
+                                        <td class="text-end">@v.Cantidad</td>
+                                        <td class="text-end">Bs. @v.Precio</td>
+                                        <td class="text-end fw-bold">Bs. @v.Total</td>
+                                    </tr>
+                                    i++;
+                                }
+                            </tbody>
+                            <tfoot class="table-secondary">
+                                <tr>
+                                    <td colspan="6" class="text-end fw-bold">Gran Total del Periodo:</td>
+                                    <td class="text-end fw-bold text-primary fs-5">Bs. @_reporte.GranTotal</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                }
+            }
+
+        </div>
+    </div>
+</div>
+
+@code {
+    private string _fechaInicio = $"01/01/{DateTime.Now.Year}";
+    private string _fechaFin = $"31/12/{DateTime.Now.Year}";
+    private bool _cargando;
+    private string? _mensajeError;
+    private ReporteVentasDto? _reporte;
+
+    private async Task GenerarReporte()
+    {
+        if (string.IsNullOrWhiteSpace(_fechaInicio) || string.IsNullOrWhiteSpace(_fechaFin))
+        {
+            _mensajeError = "Ingrese las fechas de inicio y fin.";
+            return;
+        }
+
+        _cargando = true;
+        _mensajeError = null;
+        _reporte = null;
+
+        try
+        {
+            _reporte = await ReportesService.GetVentasAsync(_fechaInicio, _fechaFin);
+        }
+        catch
+        {
+            _mensajeError = "Error al generar el reporte.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+}

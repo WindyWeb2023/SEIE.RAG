@@ -1,0 +1,599 @@
+@page "/catalogos"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Administrador")]
+@inject CatalogosApiService CatalogosService
+@using System.ComponentModel.DataAnnotations
+
+<PageTitle>Gestión de Catálogos — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0">Gestión de Catálogos</h3>
+        </div>
+        <div class="card-body">
+
+            <!-- Tabs nav -->
+            <ul class="nav nav-tabs mb-3">
+                @foreach (var tab in new[] { "filiales","idiomas","grados","becas","modulos","horarios","libros" })
+                {
+                    <li class="nav-item">
+                        <button class="nav-link @(_tabActiva == tab ? "active" : "")" @onclick="() => _tabActiva = tab">
+                            @char.ToUpper(tab[0])@tab[1..]
+                        </button>
+                    </li>
+                }
+            </ul>
+
+            <!-- ── FILIALES ─────────────────────────────────────────────── -->
+            @if (_tabActiva == "filiales")
+            {
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5>Filiales</h5>
+                    <button class="btn btn-primary btn-sm" @onclick="NuevaFilial"><i class="bi bi-plus-lg me-1"></i>Nuevo</button>
+                </div>
+                @if (_errorFiliales != null)
+                {
+                    <div class="alert alert-danger alert-dismissible">@_errorFiliales
+                        <button type="button" class="btn-close" @onclick="() => _errorFiliales = null"></button>
+                    </div>
+                }
+                <table class="table table-striped table-sm">
+                    <thead><tr><th>ID</th><th>Nombre</th><th></th></tr></thead>
+                    <tbody>
+                        @if (_filiales == null) { <tr><td colspan="3" class="text-center"><div class="spinner-border spinner-border-sm"></div></td></tr> }
+                        else if (!_filiales.Any()) { <tr><td colspan="3" class="text-muted text-center">Sin registros</td></tr> }
+                        else { @foreach (var f in _filiales) {
+                            <tr>
+                                <td>@f.IdFilial</td><td>@f.NombreFilial</td>
+                                <td><button class="btn btn-sm btn-outline-primary" @onclick="() => EditarFilial(f)"><i class="bi bi-pencil"></i></button></td>
+                            </tr>
+                        }}
+                    </tbody>
+                </table>
+                @if (_mostrarFormFilial)
+                {
+                    <div class="card mt-3"><div class="card-body">
+                        <h6>@(_filialEditandoId.HasValue ? "Editar" : "Nueva") Filial</h6>
+                        <EditForm Model="_filialForm" OnValidSubmit="GuardarFilial">
+                            <DataAnnotationsValidator />
+                            <div class="mb-2">
+                                <label class="form-label">Nombre</label>
+                                <InputText class="form-control" @bind-Value="_filialForm.NombreFilial" />
+                                <ValidationMessage For="() => _filialForm.NombreFilial" />
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm me-2" disabled="@_guardando">Guardar</button>
+                            <button type="button" class="btn btn-secondary btn-sm" @onclick="() => _mostrarFormFilial = false">Cancelar</button>
+                        </EditForm>
+                    </div></div>
+                }
+            }
+
+            <!-- ── IDIOMAS ──────────────────────────────────────────────── -->
+            @if (_tabActiva == "idiomas")
+            {
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5>Idiomas</h5>
+                    <button class="btn btn-primary btn-sm" @onclick="NuevoIdioma"><i class="bi bi-plus-lg me-1"></i>Nuevo</button>
+                </div>
+                @if (_errorIdiomas != null)
+                {
+                    <div class="alert alert-danger alert-dismissible">@_errorIdiomas
+                        <button type="button" class="btn-close" @onclick="() => _errorIdiomas = null"></button>
+                    </div>
+                }
+                <table class="table table-striped table-sm">
+                    <thead><tr><th>ID</th><th>Nombre</th><th></th></tr></thead>
+                    <tbody>
+                        @if (_idiomas == null) { <tr><td colspan="3" class="text-center"><div class="spinner-border spinner-border-sm"></div></td></tr> }
+                        else if (!_idiomas.Any()) { <tr><td colspan="3" class="text-muted text-center">Sin registros</td></tr> }
+                        else { @foreach (var i in _idiomas) {
+                            <tr>
+                                <td>@i.IdIdioma</td><td>@i.NombreIdioma</td>
+                                <td><button class="btn btn-sm btn-outline-primary" @onclick="() => EditarIdioma(i)"><i class="bi bi-pencil"></i></button></td>
+                            </tr>
+                        }}
+                    </tbody>
+                </table>
+                @if (_mostrarFormIdioma)
+                {
+                    <div class="card mt-3"><div class="card-body">
+                        <h6>@(_idiomaEditandoId.HasValue ? "Editar" : "Nuevo") Idioma</h6>
+                        <EditForm Model="_idiomaForm" OnValidSubmit="GuardarIdioma">
+                            <DataAnnotationsValidator />
+                            <div class="mb-2">
+                                <label class="form-label">Nombre</label>
+                                <InputText class="form-control" @bind-Value="_idiomaForm.NombreIdioma" />
+                                <ValidationMessage For="() => _idiomaForm.NombreIdioma" />
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm me-2" disabled="@_guardando">Guardar</button>
+                            <button type="button" class="btn btn-secondary btn-sm" @onclick="() => _mostrarFormIdioma = false">Cancelar</button>
+                        </EditForm>
+                    </div></div>
+                }
+            }
+
+            <!-- ── GRADOS ───────────────────────────────────────────────── -->
+            @if (_tabActiva == "grados")
+            {
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5>Grados</h5>
+                    <button class="btn btn-primary btn-sm" @onclick="NuevoGrado"><i class="bi bi-plus-lg me-1"></i>Nuevo</button>
+                </div>
+                @if (_errorGrados != null)
+                {
+                    <div class="alert alert-danger alert-dismissible">@_errorGrados
+                        <button type="button" class="btn-close" @onclick="() => _errorGrados = null"></button>
+                    </div>
+                }
+                <table class="table table-striped table-sm">
+                    <thead><tr><th>ID</th><th>Nombre</th><th></th></tr></thead>
+                    <tbody>
+                        @if (_grados == null) { <tr><td colspan="3" class="text-center"><div class="spinner-border spinner-border-sm"></div></td></tr> }
+                        else if (!_grados.Any()) { <tr><td colspan="3" class="text-muted text-center">Sin registros</td></tr> }
+                        else { @foreach (var g in _grados) {
+                            <tr>
+                                <td>@g.IdGrado</td><td>@g.NombreGrado</td>
+                                <td><button class="btn btn-sm btn-outline-primary" @onclick="() => EditarGrado(g)"><i class="bi bi-pencil"></i></button></td>
+                            </tr>
+                        }}
+                    </tbody>
+                </table>
+                @if (_mostrarFormGrado)
+                {
+                    <div class="card mt-3"><div class="card-body">
+                        <h6>@(_gradoEditandoId.HasValue ? "Editar" : "Nuevo") Grado</h6>
+                        <EditForm Model="_gradoForm" OnValidSubmit="GuardarGrado">
+                            <DataAnnotationsValidator />
+                            <div class="mb-2">
+                                <label class="form-label">Nombre</label>
+                                <InputText class="form-control" @bind-Value="_gradoForm.NombreGrado" />
+                                <ValidationMessage For="() => _gradoForm.NombreGrado" />
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm me-2" disabled="@_guardando">Guardar</button>
+                            <button type="button" class="btn btn-secondary btn-sm" @onclick="() => _mostrarFormGrado = false">Cancelar</button>
+                        </EditForm>
+                    </div></div>
+                }
+            }
+
+            <!-- ── BECAS ────────────────────────────────────────────────── -->
+            @if (_tabActiva == "becas")
+            {
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5>Becas</h5>
+                    <button class="btn btn-primary btn-sm" @onclick="NuevaBeca"><i class="bi bi-plus-lg me-1"></i>Nuevo</button>
+                </div>
+                @if (_errorBecas != null)
+                {
+                    <div class="alert alert-danger alert-dismissible">@_errorBecas
+                        <button type="button" class="btn-close" @onclick="() => _errorBecas = null"></button>
+                    </div>
+                }
+                <table class="table table-striped table-sm">
+                    <thead><tr><th>ID</th><th>Nombre</th><th>Descuento %</th><th></th></tr></thead>
+                    <tbody>
+                        @if (_becas == null) { <tr><td colspan="4" class="text-center"><div class="spinner-border spinner-border-sm"></div></td></tr> }
+                        else if (!_becas.Any()) { <tr><td colspan="4" class="text-muted text-center">Sin registros</td></tr> }
+                        else { @foreach (var b in _becas) {
+                            <tr>
+                                <td>@b.IdBeca</td><td>@b.NombreBeca</td><td>@b.Descuento</td>
+                                <td><button class="btn btn-sm btn-outline-primary" @onclick="() => EditarBeca(b)"><i class="bi bi-pencil"></i></button></td>
+                            </tr>
+                        }}
+                    </tbody>
+                </table>
+                @if (_mostrarFormBeca)
+                {
+                    <div class="card mt-3"><div class="card-body">
+                        <h6>@(_becaEditandoId.HasValue ? "Editar" : "Nueva") Beca</h6>
+                        <EditForm Model="_becaForm" OnValidSubmit="GuardarBeca">
+                            <DataAnnotationsValidator />
+                            <div class="mb-2">
+                                <label class="form-label">Nombre</label>
+                                <InputText class="form-control" @bind-Value="_becaForm.NombreBeca" />
+                                <ValidationMessage For="() => _becaForm.NombreBeca" />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Descuento (%)</label>
+                                <InputNumber class="form-control" @bind-Value="_becaForm.Descuento" />
+                                <ValidationMessage For="() => _becaForm.Descuento" />
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm me-2" disabled="@_guardando">Guardar</button>
+                            <button type="button" class="btn btn-secondary btn-sm" @onclick="() => _mostrarFormBeca = false">Cancelar</button>
+                        </EditForm>
+                    </div></div>
+                }
+            }
+
+            <!-- ── MÓDULOS ──────────────────────────────────────────────── -->
+            @if (_tabActiva == "modulos")
+            {
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5>Módulos</h5>
+                    <button class="btn btn-primary btn-sm" @onclick="NuevoModulo"><i class="bi bi-plus-lg me-1"></i>Nuevo</button>
+                </div>
+                @if (_errorModulos != null)
+                {
+                    <div class="alert alert-danger alert-dismissible">@_errorModulos
+                        <button type="button" class="btn-close" @onclick="() => _errorModulos = null"></button>
+                    </div>
+                }
+                <table class="table table-striped table-sm">
+                    <thead><tr><th>ID</th><th>Nombre</th><th></th></tr></thead>
+                    <tbody>
+                        @if (_modulos == null) { <tr><td colspan="3" class="text-center"><div class="spinner-border spinner-border-sm"></div></td></tr> }
+                        else if (!_modulos.Any()) { <tr><td colspan="3" class="text-muted text-center">Sin registros</td></tr> }
+                        else { @foreach (var m in _modulos) {
+                            <tr>
+                                <td>@m.IdModulo</td><td>@m.NombreModulo</td>
+                                <td><button class="btn btn-sm btn-outline-primary" @onclick="() => EditarModulo(m)"><i class="bi bi-pencil"></i></button></td>
+                            </tr>
+                        }}
+                    </tbody>
+                </table>
+                @if (_mostrarFormModulo)
+                {
+                    <div class="card mt-3"><div class="card-body">
+                        <h6>@(_moduloEditandoId != null ? "Editar" : "Nuevo") Módulo</h6>
+                        <EditForm Model="_moduloForm" OnValidSubmit="GuardarModulo">
+                            <DataAnnotationsValidator />
+                            <div class="mb-2">
+                                <label class="form-label">ID Módulo</label>
+                                <InputText class="form-control" @bind-Value="_moduloForm.IdModulo" disabled="@(_moduloEditandoId != null)" />
+                                <ValidationMessage For="() => _moduloForm.IdModulo" />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Nombre</label>
+                                <InputText class="form-control" @bind-Value="_moduloForm.NombreModulo" />
+                                <ValidationMessage For="() => _moduloForm.NombreModulo" />
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm me-2" disabled="@_guardando">Guardar</button>
+                            <button type="button" class="btn btn-secondary btn-sm" @onclick="() => _mostrarFormModulo = false">Cancelar</button>
+                        </EditForm>
+                    </div></div>
+                }
+            }
+
+            <!-- ── HORARIOS ─────────────────────────────────────────────── -->
+            @if (_tabActiva == "horarios")
+            {
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5>Horarios</h5>
+                    <button class="btn btn-primary btn-sm" @onclick="NuevoHorario"><i class="bi bi-plus-lg me-1"></i>Nuevo</button>
+                </div>
+                @if (_errorHorarios != null)
+                {
+                    <div class="alert alert-danger alert-dismissible">@_errorHorarios
+                        <button type="button" class="btn-close" @onclick="() => _errorHorarios = null"></button>
+                    </div>
+                }
+                <table class="table table-striped table-sm">
+                    <thead><tr><th>ID</th><th>Turno</th><th>Hora</th><th></th></tr></thead>
+                    <tbody>
+                        @if (_horarios == null) { <tr><td colspan="4" class="text-center"><div class="spinner-border spinner-border-sm"></div></td></tr> }
+                        else if (!_horarios.Any()) { <tr><td colspan="4" class="text-muted text-center">Sin registros</td></tr> }
+                        else { @foreach (var h in _horarios) {
+                            <tr>
+                                <td>@h.IdHorario</td><td>@h.Turno</td><td>@h.Hora</td>
+                                <td><button class="btn btn-sm btn-outline-primary" @onclick="() => EditarHorario(h)"><i class="bi bi-pencil"></i></button></td>
+                            </tr>
+                        }}
+                    </tbody>
+                </table>
+                @if (_mostrarFormHorario)
+                {
+                    <div class="card mt-3"><div class="card-body">
+                        <h6>@(_horarioEditandoId.HasValue ? "Editar" : "Nuevo") Horario</h6>
+                        <EditForm Model="_horarioForm" OnValidSubmit="GuardarHorario">
+                            <DataAnnotationsValidator />
+                            <div class="mb-2">
+                                <label class="form-label">Turno</label>
+                                <InputText class="form-control" @bind-Value="_horarioForm.Turno" />
+                                <ValidationMessage For="() => _horarioForm.Turno" />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Hora</label>
+                                <InputText class="form-control" @bind-Value="_horarioForm.Hora" />
+                                <ValidationMessage For="() => _horarioForm.Hora" />
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm me-2" disabled="@_guardando">Guardar</button>
+                            <button type="button" class="btn btn-secondary btn-sm" @onclick="() => _mostrarFormHorario = false">Cancelar</button>
+                        </EditForm>
+                    </div></div>
+                }
+            }
+
+            <!-- ── LIBROS ───────────────────────────────────────────────── -->
+            @if (_tabActiva == "libros")
+            {
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5>Libros</h5>
+                    <button class="btn btn-primary btn-sm" @onclick="NuevoLibro"><i class="bi bi-plus-lg me-1"></i>Nuevo</button>
+                </div>
+                @if (_errorLibros != null)
+                {
+                    <div class="alert alert-danger alert-dismissible">@_errorLibros
+                        <button type="button" class="btn-close" @onclick="() => _errorLibros = null"></button>
+                    </div>
+                }
+                <table class="table table-striped table-sm">
+                    <thead><tr><th>ID</th><th>Nombre</th><th>Precio</th><th>Módulo</th><th></th></tr></thead>
+                    <tbody>
+                        @if (_libros == null) { <tr><td colspan="5" class="text-center"><div class="spinner-border spinner-border-sm"></div></td></tr> }
+                        else if (!_libros.Any()) { <tr><td colspan="5" class="text-muted text-center">Sin registros</td></tr> }
+                        else { @foreach (var l in _libros) {
+                            <tr>
+                                <td>@l.IdLibro</td><td>@l.NombreLibro</td><td>@l.PrecioLibro</td><td>@l.NombreModulo</td>
+                                <td><button class="btn btn-sm btn-outline-primary" @onclick="() => EditarLibro(l)"><i class="bi bi-pencil"></i></button></td>
+                            </tr>
+                        }}
+                    </tbody>
+                </table>
+                @if (_mostrarFormLibro)
+                {
+                    <div class="card mt-3"><div class="card-body">
+                        <h6>@(_libroEditandoId.HasValue ? "Editar" : "Nuevo") Libro</h6>
+                        <EditForm Model="_libroForm" OnValidSubmit="GuardarLibro">
+                            <DataAnnotationsValidator />
+                            <div class="mb-2">
+                                <label class="form-label">Nombre</label>
+                                <InputText class="form-control" @bind-Value="_libroForm.NombreLibro" />
+                                <ValidationMessage For="() => _libroForm.NombreLibro" />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Precio</label>
+                                <InputNumber class="form-control" @bind-Value="_libroForm.PrecioLibro" />
+                                <ValidationMessage For="() => _libroForm.PrecioLibro" />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Módulo</label>
+                                <InputSelect class="form-select" @bind-Value="_libroForm.IdModulo">
+                                    <option value="">-- Seleccione un módulo --</option>
+                                    @if (_modulos != null)
+                                    {
+                                        @foreach (var m in _modulos)
+                                        {
+                                            <option value="@m.IdModulo">@m.NombreModulo</option>
+                                        }
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="() => _libroForm.IdModulo" />
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm me-2" disabled="@_guardando">Guardar</button>
+                            <button type="button" class="btn btn-secondary btn-sm" @onclick="() => _mostrarFormLibro = false">Cancelar</button>
+                        </EditForm>
+                    </div></div>
+                }
+            }
+
+        </div>
+    </div>
+</div>
+
+@code {
+    // ── State ──────────────────────────────────────────────────────────────
+    private string _tabActiva = "filiales";
+    private bool _guardando;
+
+    private List<FilialDto>?  _filiales;
+    private List<IdiomaDto>?  _idiomas;
+    private List<GradoDto>?   _grados;
+    private List<BecaDto>?    _becas;
+    private List<ModuloDto>?  _modulos;
+    private List<HorarioDto>? _horarios;
+    private List<LibroDto>?   _libros;
+
+    private string? _errorFiliales, _errorIdiomas, _errorGrados, _errorBecas,
+                    _errorModulos, _errorHorarios, _errorLibros;
+
+    // ── Form models ────────────────────────────────────────────────────────
+    private FilialForm  _filialForm  = new();
+    private IdiomaForm  _idiomaForm  = new();
+    private GradoForm   _gradoForm   = new();
+    private BecaForm    _becaForm    = new();
+    private ModuloForm  _moduloForm  = new();
+    private HorarioForm _horarioForm = new();
+    private LibroForm   _libroForm   = new();
+
+    private bool _mostrarFormFilial, _mostrarFormIdioma, _mostrarFormGrado,
+                 _mostrarFormBeca, _mostrarFormModulo, _mostrarFormHorario, _mostrarFormLibro;
+
+    private int?    _filialEditandoId, _idiomaEditandoId, _gradoEditandoId,
+                    _becaEditandoId, _horarioEditandoId, _libroEditandoId;
+    private string? _moduloEditandoId;
+
+    // ── Init ───────────────────────────────────────────────────────────────
+    protected override async Task OnInitializedAsync()
+    {
+        var t1 = CatalogosService.GetFilialesAsync();
+        var t2 = CatalogosService.GetIdiomasAsync();
+        var t3 = CatalogosService.GetGradosAsync();
+        var t4 = CatalogosService.GetBecasAsync();
+        var t5 = CatalogosService.GetModulosAsync();
+        var t6 = CatalogosService.GetHorariosAsync();
+        var t7 = CatalogosService.GetLibrosAsync();
+        await Task.WhenAll(t1, t2, t3, t4, t5, t6, t7);
+        _filiales  = t1.Result ?? new();
+        _idiomas   = t2.Result ?? new();
+        _grados    = t3.Result ?? new();
+        _becas     = t4.Result ?? new();
+        _modulos   = t5.Result ?? new();
+        _horarios  = t6.Result ?? new();
+        _libros    = t7.Result ?? new();
+    }
+
+    // ── Error helper ───────────────────────────────────────────────────────
+    private string MensajeError(HttpResponseMessage r) => r.StatusCode switch
+    {
+        System.Net.HttpStatusCode.Conflict    => "Ya existe un registro con ese nombre (HTTP 409).",
+        System.Net.HttpStatusCode.NotFound    => "Registro no encontrado (HTTP 404).",
+        System.Net.HttpStatusCode.BadRequest  => "Datos inválidos. Verifique los campos.",
+        _                                     => $"Error al guardar ({(int)r.StatusCode})."
+    };
+
+    // ── Filiales ───────────────────────────────────────────────────────────
+    private void NuevaFilial()  { _filialEditandoId = null; _filialForm = new(); _errorFiliales = null; _mostrarFormFilial = true; }
+    private void EditarFilial(FilialDto f) { _filialEditandoId = f.IdFilial; _filialForm = new FilialForm { NombreFilial = f.NombreFilial }; _errorFiliales = null; _mostrarFormFilial = true; }
+    private async Task GuardarFilial()
+    {
+        _guardando = true;
+        HttpResponseMessage r;
+        if (_filialEditandoId.HasValue)
+            r = await CatalogosService.ActualizarFilialAsync(_filialEditandoId.Value, new(_filialForm.NombreFilial!));
+        else
+            r = await CatalogosService.CrearFilialAsync(new(_filialForm.NombreFilial!));
+        _guardando = false;
+        if (r.IsSuccessStatusCode) { _mostrarFormFilial = false; _filiales = await CatalogosService.GetFilialesAsync() ?? new(); }
+        else _errorFiliales = MensajeError(r);
+    }
+
+    // ── Idiomas ────────────────────────────────────────────────────────────
+    private void NuevoIdioma()  { _idiomaEditandoId = null; _idiomaForm = new(); _errorIdiomas = null; _mostrarFormIdioma = true; }
+    private void EditarIdioma(IdiomaDto i) { _idiomaEditandoId = i.IdIdioma; _idiomaForm = new IdiomaForm { NombreIdioma = i.NombreIdioma }; _errorIdiomas = null; _mostrarFormIdioma = true; }
+    private async Task GuardarIdioma()
+    {
+        _guardando = true;
+        HttpResponseMessage r;
+        if (_idiomaEditandoId.HasValue)
+            r = await CatalogosService.ActualizarIdiomaAsync(_idiomaEditandoId.Value, new(_idiomaForm.NombreIdioma!));
+        else
+            r = await CatalogosService.CrearIdiomaAsync(new(_idiomaForm.NombreIdioma!));
+        _guardando = false;
+        if (r.IsSuccessStatusCode) { _mostrarFormIdioma = false; _idiomas = await CatalogosService.GetIdiomasAsync() ?? new(); }
+        else _errorIdiomas = MensajeError(r);
+    }
+
+    // ── Grados ─────────────────────────────────────────────────────────────
+    private void NuevoGrado()  { _gradoEditandoId = null; _gradoForm = new(); _errorGrados = null; _mostrarFormGrado = true; }
+    private void EditarGrado(GradoDto g) { _gradoEditandoId = g.IdGrado; _gradoForm = new GradoForm { NombreGrado = g.NombreGrado }; _errorGrados = null; _mostrarFormGrado = true; }
+    private async Task GuardarGrado()
+    {
+        _guardando = true;
+        HttpResponseMessage r;
+        if (_gradoEditandoId.HasValue)
+            r = await CatalogosService.ActualizarGradoAsync(_gradoEditandoId.Value, new(_gradoForm.NombreGrado!));
+        else
+            r = await CatalogosService.CrearGradoAsync(new(_gradoForm.NombreGrado!));
+        _guardando = false;
+        if (r.IsSuccessStatusCode) { _mostrarFormGrado = false; _grados = await CatalogosService.GetGradosAsync() ?? new(); }
+        else _errorGrados = MensajeError(r);
+    }
+
+    // ── Becas ──────────────────────────────────────────────────────────────
+    private void NuevaBeca()  { _becaEditandoId = null; _becaForm = new(); _errorBecas = null; _mostrarFormBeca = true; }
+    private void EditarBeca(BecaDto b) { _becaEditandoId = b.IdBeca; _becaForm = new BecaForm { NombreBeca = b.NombreBeca, Descuento = b.Descuento }; _errorBecas = null; _mostrarFormBeca = true; }
+    private async Task GuardarBeca()
+    {
+        _guardando = true;
+        HttpResponseMessage r;
+        if (_becaEditandoId.HasValue)
+            r = await CatalogosService.ActualizarBecaAsync(_becaEditandoId.Value, new(_becaForm.NombreBeca!, _becaForm.Descuento));
+        else
+            r = await CatalogosService.CrearBecaAsync(new(_becaForm.NombreBeca!, _becaForm.Descuento));
+        _guardando = false;
+        if (r.IsSuccessStatusCode) { _mostrarFormBeca = false; _becas = await CatalogosService.GetBecasAsync() ?? new(); }
+        else _errorBecas = MensajeError(r);
+    }
+
+    // ── Módulos ────────────────────────────────────────────────────────────
+    private void NuevoModulo()  { _moduloEditandoId = null; _moduloForm = new(); _errorModulos = null; _mostrarFormModulo = true; }
+    private void EditarModulo(ModuloDto m) { _moduloEditandoId = m.IdModulo; _moduloForm = new ModuloForm { IdModulo = m.IdModulo, NombreModulo = m.NombreModulo }; _errorModulos = null; _mostrarFormModulo = true; }
+    private async Task GuardarModulo()
+    {
+        _guardando = true;
+        HttpResponseMessage r;
+        if (_moduloEditandoId != null)
+            r = await CatalogosService.ActualizarModuloAsync(_moduloEditandoId, new(_moduloForm.IdModulo!, _moduloForm.NombreModulo!));
+        else
+            r = await CatalogosService.CrearModuloAsync(new(_moduloForm.IdModulo!, _moduloForm.NombreModulo!));
+        _guardando = false;
+        if (r.IsSuccessStatusCode) { _mostrarFormModulo = false; _modulos = await CatalogosService.GetModulosAsync() ?? new(); }
+        else _errorModulos = MensajeError(r);
+    }
+
+    // ── Horarios ───────────────────────────────────────────────────────────
+    private void NuevoHorario()  { _horarioEditandoId = null; _horarioForm = new(); _errorHorarios = null; _mostrarFormHorario = true; }
+    private void EditarHorario(HorarioDto h) { _horarioEditandoId = h.IdHorario; _horarioForm = new HorarioForm { Turno = h.Turno, Hora = h.Hora }; _errorHorarios = null; _mostrarFormHorario = true; }
+    private async Task GuardarHorario()
+    {
+        _guardando = true;
+        HttpResponseMessage r;
+        if (_horarioEditandoId.HasValue)
+            r = await CatalogosService.ActualizarHorarioAsync(_horarioEditandoId.Value, new(_horarioForm.Turno!, _horarioForm.Hora!));
+        else
+            r = await CatalogosService.CrearHorarioAsync(new(_horarioForm.Turno!, _horarioForm.Hora!));
+        _guardando = false;
+        if (r.IsSuccessStatusCode) { _mostrarFormHorario = false; _horarios = await CatalogosService.GetHorariosAsync() ?? new(); }
+        else _errorHorarios = MensajeError(r);
+    }
+
+    // ── Libros ─────────────────────────────────────────────────────────────
+    private void NuevoLibro()  { _libroEditandoId = null; _libroForm = new(); _errorLibros = null; _mostrarFormLibro = true; }
+    private void EditarLibro(LibroDto l) { _libroEditandoId = l.IdLibro; _libroForm = new LibroForm { NombreLibro = l.NombreLibro, PrecioLibro = l.PrecioLibro, IdModulo = l.NombreModulo }; _errorLibros = null; _mostrarFormLibro = true; }
+    private async Task GuardarLibro()
+    {
+        _guardando = true;
+        HttpResponseMessage r;
+        if (_libroEditandoId.HasValue)
+            r = await CatalogosService.ActualizarLibroAsync(_libroEditandoId.Value, new(_libroForm.NombreLibro!, _libroForm.PrecioLibro, _libroForm.IdModulo!));
+        else
+            r = await CatalogosService.CrearLibroAsync(new(_libroForm.NombreLibro!, _libroForm.PrecioLibro, _libroForm.IdModulo!));
+        _guardando = false;
+        if (r.IsSuccessStatusCode) { _mostrarFormLibro = false; _libros = await CatalogosService.GetLibrosAsync() ?? new(); }
+        else _errorLibros = MensajeError(r);
+    }
+
+    // ── Form model classes ─────────────────────────────────────────────────
+    private class FilialForm
+    {
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        public string? NombreFilial { get; set; }
+    }
+
+    private class IdiomaForm
+    {
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        public string? NombreIdioma { get; set; }
+    }
+
+    private class GradoForm
+    {
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        public string? NombreGrado { get; set; }
+    }
+
+    private class BecaForm
+    {
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        public string? NombreBeca { get; set; }
+        [Range(0, 100, ErrorMessage = "El descuento debe estar entre 0 y 100.")]
+        public int Descuento { get; set; }
+    }
+
+    private class ModuloForm
+    {
+        [Required(ErrorMessage = "El ID del módulo es obligatorio.")]
+        public string? IdModulo { get; set; }
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        public string? NombreModulo { get; set; }
+    }
+
+    private class HorarioForm
+    {
+        [Required(ErrorMessage = "El turno es obligatorio.")]
+        public string? Turno { get; set; }
+        [Required(ErrorMessage = "La hora es obligatoria.")]
+        public string? Hora { get; set; }
+    }
+
+    private class LibroForm
+    {
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        public string? NombreLibro { get; set; }
+        [Range(1, int.MaxValue, ErrorMessage = "El precio debe ser mayor a 0.")]
+        public int PrecioLibro { get; set; }
+        [Required(ErrorMessage = "Seleccione un módulo.")]
+        public string? IdModulo { get; set; }
+    }
+}

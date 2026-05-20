@@ -1,0 +1,47 @@
+﻿@inherits LayoutComponentBase
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4 d-flex justify-content-between align-items-center">
+            <AuthorizeView>
+                <Authorized>
+                    <span class="text-white me-3">
+                        <strong>@context.User.Identity?.Name</strong>
+                        <span class="badge bg-secondary ms-2">@context.User.FindFirst("nombre_rol")?.Value</span>
+                    </span>
+                    <button class="btn btn-sm btn-outline-light" @onclick="CerrarSesion">
+                        Cerrar sesión
+                    </button>
+                </Authorized>
+                <NotAuthorized>
+                    <a href="/login" class="text-white">Iniciar sesión</a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Ocurrió un error inesperado.
+    <a href="." class="reload">Recargar</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private async Task CerrarSesion()
+    {
+        var provider = (SeieAuthenticationStateProvider)AuthStateProvider;
+        provider.CerrarSesion();
+        NavigationManager.NavigateTo("/login", forceLoad: false);
+    }
+}

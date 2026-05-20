@@ -1,0 +1,6 @@
+@SEIE.API_HostAddress = http://localhost:5064
+
+GET {{SEIE.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

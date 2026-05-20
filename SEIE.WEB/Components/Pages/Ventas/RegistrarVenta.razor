@@ -1,0 +1,343 @@
+@page "/ventas"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Administrador,Cajero")]
+@inject VentasApiService VentasService
+@inject AlumnosApiService AlumnosService
+@inject CatalogosApiService CatalogosService
+@inject AuthenticationStateProvider AuthStateProvider
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+
+<PageTitle>Registrar Venta — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title mb-0"><i class="bi bi-cart-fill me-2"></i>Registrar Venta</h3>
+            <a href="/ventas/historial" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-clock-history me-1"></i>Ver Historial
+            </a>
+        </div>
+        <div class="card-body">
+
+            <!-- Búsqueda de alumno -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <label class="form-label">CI del Alumno</label>
+                    <input class="form-control" type="number" @bind="_ciBusqueda"
+                           placeholder="Ingrese CI" @onkeydown="OnCiKeyDown" />
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button class="btn btn-primary w-100" @onclick="BuscarAlumno" disabled="@_buscando">
+                        @if (_buscando)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-search me-1"></i>
+                        }
+                        Buscar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mensajes -->
+            @if (_mensajeError != null)
+            {
+                <div class="alert alert-danger alert-dismissible" role="alert">
+                    <i class="bi bi-exclamation-triangle me-2"></i>@_mensajeError
+                    <button type="button" class="btn-close" @onclick="() => _mensajeError = null"></button>
+                </div>
+            }
+            @if (_mensajeExito != null)
+            {
+                <div class="alert alert-success alert-dismissible" role="alert">
+                    <i class="bi bi-check-circle me-2"></i>@_mensajeExito
+                    <button type="button" class="btn-close" @onclick="() => _mensajeExito = null"></button>
+                </div>
+            }
+
+            <!-- Info alumno -->
+            @if (_alumno != null)
+            {
+                <div class="card bg-light mb-4">
+                    <div class="card-body py-2">
+                        <div class="row">
+                            <div class="col-md-5">
+                                <strong>Alumno:</strong> @_alumno.NombreAlum @_alumno.ApellidoAlumn
+                            </div>
+                            <div class="col-md-3">
+                                <strong>CI:</strong> @_alumno.CiAlum
+                            </div>
+                            <div class="col-md-4">
+                                <strong>Filial:</strong> @_alumno.NombreFilial
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Formulario de venta -->
+                <div class="card border-primary mb-4">
+                    <div class="card-header bg-primary bg-opacity-10">
+                        <h5 class="mb-0"><i class="bi bi-plus-circle me-2"></i>Nueva Venta</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-5">
+                                <label class="form-label">Libro</label>
+                                <select class="form-select" @onchange="OnLibroChanged">
+                                    <option value="">-- Seleccione un libro --</option>
+                                    @foreach (var libro in _libros)
+                                    {
+                                        <option value="@libro.IdLibro">@libro.NombreLibro (@libro.NombreModulo) — Bs. @libro.PrecioLibro</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Precio (Bs.)</label>
+                                <input class="form-control" type="number" min="1"
+                                       @bind="_precio" @oninput="OnPrecioInput" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Cantidad</label>
+                                <input class="form-control" type="number" min="1"
+                                       @bind="_cantidad" @oninput="OnCantidadInput" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Total</label>
+                                <div class="form-control bg-light fw-bold text-primary fs-5">
+                                    Bs. @_total
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <button class="btn btn-success" @onclick="RegistrarVentaAsync" disabled="@_guardando">
+                                @if (_guardando)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1"></span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-save me-1"></i>
+                                }
+                                Registrar Venta
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ventas recientes -->
+                @if (_ventasRecientes.Any())
+                {
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0"><i class="bi bi-clock-history me-2"></i>Ventas Recientes</h6>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-sm table-striped mb-0">
+                                    <thead class="table-dark">
+                                        <tr>
+                                            <th>Libro</th>
+                                            <th>Fecha</th>
+                                            <th class="text-end">Precio</th>
+                                            <th class="text-end">Cantidad</th>
+                                            <th class="text-end">Total</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var v in _ventasRecientes)
+                                        {
+                                            <tr>
+                                                <td>@v.NombreLibro</td>
+                                                <td>@v.Fecha</td>
+                                                <td class="text-end">Bs. @v.Precio</td>
+                                                <td class="text-end">@v.Cantidad</td>
+                                                <td class="text-end fw-bold">Bs. @v.Total</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
+
+        </div>
+    </div>
+</div>
+
+@code {
+    private int _ciBusqueda;
+    private bool _buscando;
+    private bool _guardando;
+    private string? _mensajeError;
+    private string? _mensajeExito;
+
+    private AlumnoDto? _alumno;
+    private List<LibroDto> _libros = new();
+    private List<VentaDto> _ventasRecientes = new();
+
+    private int _idLibroSeleccionado;
+    private int _precio;
+    private int _cantidad = 1;
+    private int _total;
+
+    private string _usuarioActual = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        _usuarioActual = authState.User.Identity?.Name ?? "Sistema";
+
+        try
+        {
+            _libros = await CatalogosService.GetLibrosAsync() ?? new();
+        }
+        catch
+        {
+            _mensajeError = "Error al cargar el catálogo de libros.";
+        }
+    }
+
+    private async Task OnCiKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await BuscarAlumno();
+    }
+
+    private async Task BuscarAlumno()
+    {
+        if (_ciBusqueda <= 0)
+        {
+            _mensajeError = "Ingrese un CI válido.";
+            return;
+        }
+
+        _buscando = true;
+        _mensajeError = null;
+        _mensajeExito = null;
+        _alumno = null;
+        _ventasRecientes.Clear();
+        ResetFormulario();
+
+        try
+        {
+            _alumno = await AlumnosService.GetByCiAsync(_ciBusqueda);
+            if (_alumno == null)
+                _mensajeError = $"No se encontró ningún alumno con CI {_ciBusqueda}.";
+        }
+        catch
+        {
+            _mensajeError = "Error al buscar el alumno.";
+        }
+        finally
+        {
+            _buscando = false;
+        }
+    }
+
+    private void OnLibroChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var idLibro) && idLibro > 0)
+        {
+            _idLibroSeleccionado = idLibro;
+            var libro = _libros.FirstOrDefault(l => l.IdLibro == idLibro);
+            if (libro != null)
+                _precio = libro.PrecioLibro;
+        }
+        else
+        {
+            _idLibroSeleccionado = 0;
+            _precio = 0;
+        }
+        RecalcularTotal();
+    }
+
+    private void OnPrecioInput(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var v))
+            _precio = v;
+        RecalcularTotal();
+    }
+
+    private void OnCantidadInput(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var v))
+            _cantidad = v;
+        RecalcularTotal();
+    }
+
+    private void RecalcularTotal()
+    {
+        _total = _precio * (_cantidad > 0 ? _cantidad : 0);
+    }
+
+    private async Task RegistrarVentaAsync()
+    {
+        if (_alumno == null) return;
+
+        if (_idLibroSeleccionado <= 0)
+        {
+            _mensajeError = "Seleccione un libro.";
+            return;
+        }
+        if (_precio <= 0)
+        {
+            _mensajeError = "El precio debe ser mayor a 0.";
+            return;
+        }
+        if (_cantidad < 1)
+        {
+            _mensajeError = "La cantidad debe ser al menos 1.";
+            return;
+        }
+
+        _guardando = true;
+        _mensajeError = null;
+        _mensajeExito = null;
+
+        try
+        {
+            var dto = new CrearVentaDto(
+                UsuarioRegistra: _usuarioActual,
+                IdAlumno: _alumno.IdAlumno,
+                IdLibro: _idLibroSeleccionado,
+                Fecha: DateTime.Now.ToString("dd/MM/yyyy"),
+                Anio: DateTime.Now.Year.ToString(),
+                Precio: _precio,
+                Cantidad: _cantidad
+            );
+
+            var venta = await VentasService.CrearAsync(dto);
+            if (venta != null)
+            {
+                _mensajeExito = $"Venta registrada correctamente. Total: Bs. {venta.Total}";
+                _ventasRecientes.Insert(0, venta);
+                ResetFormulario();
+            }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            _mensajeError = "Error al registrar la venta: datos inválidos (libro no existe u otro error).";
+        }
+        catch
+        {
+            _mensajeError = "Error al registrar la venta.";
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void ResetFormulario()
+    {
+        _idLibroSeleccionado = 0;
+        _precio = 0;
+        _cantidad = 1;
+        _total = 0;
+    }
+}

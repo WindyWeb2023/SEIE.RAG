@@ -1,0 +1,60 @@
+﻿@page "/"
+@page "/home"
+@attribute [Authorize]
+
+<PageTitle>Inicio — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <h1 class="card-title text-primary">Bienvenido al Sistema SEIE</h1>
+                    <p class="card-text">
+                        Sistema de la Escuela de Idiomas del Ejército
+                    </p>
+                    
+                    <AuthorizeView Roles="Alumno">
+                        <Authorized>
+                            <div class="alert alert-info">
+                                <strong>Alumno:</strong> Puede consultar sus calificaciones, asistencia y estado de pensiones.
+                            </div>
+                        </Authorized>
+                    </AuthorizeView>
+
+                    <AuthorizeView Roles="Administrador">
+                        <Authorized>
+                            <div class="alert alert-success">
+                                <strong>Administrador:</strong> Tiene acceso completo a todos los módulos del sistema.
+                            </div>
+                        </Authorized>
+                    </AuthorizeView>
+
+                    <AuthorizeView Roles="Secretaria">
+                        <Authorized>
+                            <div class="alert alert-warning">
+                                <strong>Secretaria:</strong> Puede gestionar alumnos, docentes, cursos e inscripciones.
+                            </div>
+                        </Authorized>
+                    </AuthorizeView>
+
+                    <AuthorizeView Roles="Cajero">
+                        <Authorized>
+                            <div class="alert alert-info">
+                                <strong>Cajero:</strong> Puede gestionar pensiones y ventas de libros.
+                            </div>
+                        </Authorized>
+                    </AuthorizeView>
+
+                    <AuthorizeView Roles="Academico">
+                        <Authorized>
+                            <div class="alert alert-secondary">
+                                <strong>Académico:</strong> Puede gestionar asistencia, calificaciones y reportes académicos.
+                            </div>
+                        </Authorized>
+                    </AuthorizeView>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

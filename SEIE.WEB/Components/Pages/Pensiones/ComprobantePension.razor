@@ -1,0 +1,101 @@
+@page "/pensiones/comprobante/{PensionId:int}"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Administrador,Cajero")]
+@inject PensionesApiService PensionesService
+@inject IJSRuntime JS
+@inject NavigationManager NavigationManager
+
+<PageTitle>Comprobante de Pensión — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title mb-0">
+                <i class="bi bi-file-earmark-pdf me-2"></i>Comprobante de Pensión #@PensionId
+            </h3>
+            <button class="btn btn-secondary" @onclick="Volver">
+                <i class="bi bi-arrow-left me-1"></i> Volver
+            </button>
+        </div>
+        <div class="card-body">
+
+            @if (_mensajeError != null)
+            {
+                <div class="alert alert-danger" role="alert">
+                    <i class="bi bi-exclamation-triangle me-2"></i>@_mensajeError
+                </div>
+            }
+
+            <p class="text-muted">
+                Haga clic en el botón para generar y descargar el comprobante PDF de esta pensión.
+            </p>
+
+            <div class="d-flex gap-2">
+                <button class="btn btn-danger btn-lg" @onclick="DescargarPdf" disabled="@_descargando">
+                    @if (_descargando)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                        <span>Generando PDF...</span>
+                    }
+                    else
+                    {
+                        <i class="bi bi-file-earmark-pdf me-1"></i>
+                        <span>Descargar Comprobante PDF</span>
+                    }
+                </button>
+                <button class="btn btn-outline-secondary btn-lg" @onclick="Volver">
+                    <i class="bi bi-arrow-left me-1"></i> Volver a Pensiones
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int PensionId { get; set; }
+
+    private bool _descargando;
+    private string? _mensajeError;
+
+    private async Task DescargarPdf()
+    {
+        _descargando = true;
+        _mensajeError = null;
+
+        try
+        {
+            var pdfBytes = await PensionesService.GetComprobanteAsync(PensionId);
+            if (pdfBytes != null && pdfBytes.Length > 0)
+            {
+                var base64 = Convert.ToBase64String(pdfBytes);
+                await JS.InvokeVoidAsync("downloadFileFromBase64",
+                    $"comprobante_pension_{PensionId}.pdf",
+                    "application/pdf",
+                    base64);
+            }
+            else
+            {
+                _mensajeError = "No se pudo generar el comprobante PDF.";
+            }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            _mensajeError = "Pensión no encontrada.";
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Forbidden)
+        {
+            _mensajeError = "No tiene permisos para descargar este comprobante.";
+        }
+        catch
+        {
+            _mensajeError = "Error al descargar el comprobante PDF.";
+        }
+        finally
+        {
+            _descargando = false;
+        }
+    }
+
+    private void Volver() => NavigationManager.NavigateTo("/pensiones");
+}

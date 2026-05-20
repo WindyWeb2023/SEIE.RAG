@@ -1,0 +1,283 @@
+@page "/asistencia/registrar/{CursoId:int}"
+@attribute [Authorize(Roles = "Administrador,Académico")]
+@using Microsoft.AspNetCore.Authorization
+@inject AsistenciaApiService AsistenciaApiService
+@inject CursosApiService CursosApiService
+@inject InscripcionesApiService InscripcionesApiService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Registrar Asistencia — SEIE</PageTitle>
+
+<div class="container-fluid mt-4">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <div>
+                <h3 class="card-title mb-0">
+                    <i class="bi bi-pencil-square me-2"></i>Registrar Asistencia
+                </h3>
+                @if (_curso != null)
+                {
+                    <small class="text-muted">
+                        @_curso.NombreCurso — @_curso.NombreDocente — Aula: @_curso.Aula
+                    </small>
+                }
+            </div>
+            <button class="btn btn-secondary" @onclick="Volver">
+                <i class="bi bi-arrow-left me-1"></i> Volver
+            </button>
+        </div>
+        <div class="card-body">
+
+            @if (_cargando)
+            {
+                <div class="text-center py-4">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                </div>
+            }
+            else
+            {
+                @if (_errorGlobal != null)
+                {
+                    <div class="alert alert-danger" role="alert">
+                        <i class="bi bi-exclamation-triangle me-2"></i>@_errorGlobal
+                        <button type="button" class="btn-close float-end" @onclick="() => _errorGlobal = null"></button>
+                    </div>
+                }
+
+                @if (_inscripciones?.Any() == true)
+                {
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm align-middle">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th style="min-width:160px">Alumno</th>
+                                    @for (int i = 1; i <= 15; i++)
+                                    {
+                                        <th class="text-center" style="min-width:110px">Clase @i</th>
+                                    }
+                                    <th class="text-center" style="min-width:80px">% Asist.</th>
+                                    <th class="text-center" style="min-width:80px">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var ins in _inscripciones)
+                                {
+                                    var alumnoId = ins.IdAlumno;
+                                    var clases = _estadoClases[alumnoId];
+                                    var msg = _mensajes.GetValueOrDefault(alumnoId);
+                                    var esError = _esError.GetValueOrDefault(alumnoId);
+                                    var guardando = _guardando.GetValueOrDefault(alumnoId);
+
+                                    <tr>
+                                        <td>@ins.NombreAlumno</td>
+                                        @for (int i = 0; i < 15; i++)
+                                        {
+                                            var idx = i;
+                                            <td class="text-center p-1">
+                                                <select class="form-select form-select-sm"
+                                                        value="@clases[idx]"
+                                                        @onchange="e => OnClaseChanged(alumnoId, idx, e.Value?.ToString() ?? string.Empty)">
+                                                    <option value="Presente">Presente</option>
+                                                    <option value="Ausente">Ausente</option>
+                                                    <option value="Justificado">Justificado</option>
+                                                </select>
+                                            </td>
+                                        }
+                                        <td class="text-center fw-bold">
+                                            @CalcularPorcentaje(clases).ToString("F1")%
+                                        </td>
+                                        <td class="text-center">
+                                            <button class="btn btn-sm btn-primary"
+                                                    @onclick="() => GuardarFila(alumnoId)"
+                                                    disabled="@guardando">
+                                                @if (guardando)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                                                }
+                                                else
+                                                {
+                                                    <i class="bi bi-save me-1"></i>
+                                                }
+                                                Guardar
+                                            </button>
+                                            @if (msg != null)
+                                            {
+                                                <div class="mt-1">
+                                                    <span class="badge @(esError ? "bg-danger" : "bg-success")">@msg</span>
+                                                </div>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-info">
+                        No hay alumnos inscritos en este curso.
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int CursoId { get; set; }
+
+    private CursoDto? _curso;
+    private List<InscripcionDto>? _inscripciones;
+    // alumnoId → AsistenciaDto existente (null si no existe)
+    private Dictionary<int, AsistenciaDto?> _existentes = new();
+    // alumnoId → string[15] con estado de cada clase
+    private Dictionary<int, string[]> _estadoClases = new();
+    // alumnoId → mensaje de resultado
+    private Dictionary<int, string?> _mensajes = new();
+    private Dictionary<int, bool> _esError = new();
+    private Dictionary<int, bool> _guardando = new();
+
+    private bool _cargando;
+    private string? _errorGlobal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cargando = true;
+        try
+        {
+            var cursoTask = CursosApiService.GetByIdAsync(CursoId);
+            var inscTask = InscripcionesApiService.GetByCursoAsync(CursoId);
+            var asistTask = AsistenciaApiService.GetByCursoAsync(CursoId);
+
+            await Task.WhenAll(cursoTask, inscTask, asistTask);
+
+            _curso = cursoTask.Result;
+            _inscripciones = inscTask.Result ?? new();
+            var asistencias = asistTask.Result ?? new();
+
+            // Indexar asistencias existentes por alumnoId
+            foreach (var a in asistencias)
+                _existentes[a.IdAlumno] = a;
+
+            // Inicializar estado de dropdowns
+            foreach (var ins in _inscripciones)
+            {
+                var id = ins.IdAlumno;
+                _guardando[id] = false;
+                _mensajes[id] = null;
+                _esError[id] = false;
+
+                if (_existentes.TryGetValue(id, out var existente) && existente != null)
+                {
+                    // Pre-poblar con datos existentes
+                    var clases = new string[15];
+                    for (int i = 0; i < 15; i++)
+                        clases[i] = existente.Clases.Length > i ? existente.Clases[i] : "Presente";
+                    _estadoClases[id] = clases;
+                }
+                else
+                {
+                    // Valores por defecto
+                    _estadoClases[id] = Enumerable.Repeat("Presente", 15).ToArray();
+                }
+            }
+        }
+        catch
+        {
+            _errorGlobal = "Error al cargar los datos del curso.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private void OnClaseChanged(int alumnoId, int idx, string valor)
+    {
+        if (_estadoClases.TryGetValue(alumnoId, out var clases))
+            clases[idx] = valor;
+    }
+
+    private async Task GuardarFila(int alumnoId)
+    {
+        _guardando[alumnoId] = true;
+        _mensajes[alumnoId] = null;
+        _esError[alumnoId] = false;
+
+        try
+        {
+            var clases = _estadoClases[alumnoId];
+
+            if (_existentes.TryGetValue(alumnoId, out var existente) && existente != null)
+            {
+                // PUT
+                var dto = new ActualizarAsistenciaDto(
+                    clases[0], clases[1], clases[2], clases[3], clases[4],
+                    clases[5], clases[6], clases[7], clases[8], clases[9],
+                    clases[10], clases[11], clases[12], clases[13], clases[14]
+                );
+                var resp = await AsistenciaApiService.ActualizarAsync(existente.IdClase, dto);
+                if (resp.IsSuccessStatusCode)
+                {
+                    _mensajes[alumnoId] = "Guardado";
+                }
+                else
+                {
+                    _esError[alumnoId] = true;
+                    _mensajes[alumnoId] = resp.StatusCode == System.Net.HttpStatusCode.NotFound
+                        ? "Alumno no inscrito"
+                        : $"Error ({(int)resp.StatusCode})";
+                }
+            }
+            else
+            {
+                // POST
+                var dto = new CrearAsistenciaDto(
+                    IdDocente: 0,
+                    Fecha: DateTime.Today.ToString("yyyy-MM-dd"),
+                    Aula: _curso?.Aula ?? string.Empty,
+                    IdAlumno: alumnoId,
+                    clases[0], clases[1], clases[2], clases[3], clases[4],
+                    clases[5], clases[6], clases[7], clases[8], clases[9],
+                    clases[10], clases[11], clases[12], clases[13], clases[14]
+                );
+                var resp = await AsistenciaApiService.CrearAsync(dto);
+                if (resp.IsSuccessStatusCode)
+                {
+                    _mensajes[alumnoId] = "Guardado";
+                    // Recargar para obtener el IdClase asignado
+                    var nuevaAsistencia = await AsistenciaApiService.GetByAlumnoYCursoAsync(alumnoId, CursoId);
+                    _existentes[alumnoId] = nuevaAsistencia;
+                }
+                else
+                {
+                    _esError[alumnoId] = true;
+                    _mensajes[alumnoId] = resp.StatusCode == System.Net.HttpStatusCode.BadRequest
+                        ? "Alumno no inscrito"
+                        : $"Error ({(int)resp.StatusCode})";
+                }
+            }
+        }
+        catch
+        {
+            _esError[alumnoId] = true;
+            _mensajes[alumnoId] = "Error al guardar";
+        }
+        finally
+        {
+            _guardando[alumnoId] = false;
+        }
+    }
+
+    private static decimal CalcularPorcentaje(string[] clases)
+    {
+        if (clases.Length == 0) return 0;
+        var presentes = clases.Count(c => c == "Presente");
+        return presentes / 15m * 100m;
+    }
+
+    private void Volver() => NavigationManager.NavigateTo("/asistencia");
+}

@@ -1,0 +1,355 @@
+@page "/docentes/nuevo"
+@page "/docentes/editar/{id:int}"
+@attribute [Authorize(Roles = "Administrador,Secretaria")]
+@inject DocentesApiService DocentesApiService
+@inject NavigationManager NavigationManager
+@inject CatalogosApiService CatalogosApiService
+
+<PageTitle>@(_editando ? "Editar Docente" : "Nuevo Docente") — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title mb-0">
+                        <i class="bi bi-person-@(_editando ? "gear" : "plus") me-2"></i>
+                        @(_editando ? "Editar Docente" : "Nuevo Docente")
+                    </h3>
+                </div>
+                <div class="card-body">
+                    @if (_cargando)
+                    {
+                        <div class="text-center py-4">
+                            <div class="spinner-border" role="status">
+                                <span class="visually-hidden">Cargando...</span>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        @if (_error != null)
+                        {
+                            <div class="alert alert-danger" role="alert">
+                                <i class="bi bi-exclamation-triangle me-2"></i>@_error
+                                <button type="button" class="btn-close float-end" @onclick="LimpiarError"></button>
+                            </div>
+                        }
+
+                        <EditForm Model="_formularioModel" OnValidSubmit="Guardar">
+                            <DataAnnotationsValidator />
+
+                            <h6 class="text-muted mb-3">Información Personal</h6>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Nombre <span class="text-danger">*</span></label>
+                                        <InputText class="form-control" @bind-Value="_formularioModel.NombreDoc" />
+                                        <ValidationMessage For="() => _formularioModel.NombreDoc" class="text-danger small" />
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Apellido <span class="text-danger">*</span></label>
+                                        <InputText class="form-control" @bind-Value="_formularioModel.ApellidoDoc" />
+                                        <ValidationMessage For="() => _formularioModel.ApellidoDoc" class="text-danger small" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">CI <span class="text-danger">*</span></label>
+                                        <InputText class="form-control" @bind-Value="_formularioModel.Ci" placeholder="Ej: 12345678" />
+                                        <ValidationMessage For="() => _formularioModel.Ci" class="text-danger small" />
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Teléfono</label>
+                                        <InputNumber class="form-control" @bind-Value="_formularioModel.Telefono" />
+                                        <ValidationMessage For="() => _formularioModel.Telefono" class="text-danger small" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <hr class="my-3" />
+                            <h6 class="text-muted mb-3">Información Académica</h6>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Filial <span class="text-danger">*</span></label>
+                                        <InputSelect class="form-select" @bind-Value="_formularioModel.IdFilial">
+                                            <option value="0">— Seleccione una filial —</option>
+                                            @if (_filiales != null)
+                                            {
+                                                @foreach (var filial in _filiales)
+                                                {
+                                                    <option value="@filial.IdFilial">@filial.NombreFilial</option>
+                                                }
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _formularioModel.IdFilial" class="text-danger small" />
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Grado <span class="text-danger">*</span></label>
+                                        <InputSelect class="form-select" @bind-Value="_formularioModel.IdGrado">
+                                            <option value="0">— Seleccione un grado —</option>
+                                            @if (_grados != null)
+                                            {
+                                                @foreach (var grado in _grados)
+                                                {
+                                                    <option value="@grado.IdGrado">@grado.NombreGrado</option>
+                                                }
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _formularioModel.IdGrado" class="text-danger small" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <hr class="my-3" />
+                            <h6 class="text-muted mb-3">Credenciales de Acceso</h6>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Login <span class="text-danger">*</span></label>
+                                        <InputText class="form-control" @bind-Value="_formularioModel.Login" placeholder="Nombre de usuario" />
+                                        <ValidationMessage For="() => _formularioModel.Login" class="text-danger small" />
+                                    </div>
+                                </div>
+                                @if (!_editando)
+                                {
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label class="form-label">Contraseña <span class="text-danger">*</span></label>
+                                            <InputText type="password" class="form-control" @bind-Value="_formularioModel.Password" />
+                                            <ValidationMessage For="() => _formularioModel.Password" class="text-danger small" />
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="d-flex justify-content-between mt-3">
+                                <button type="button" class="btn btn-secondary" @onclick="Cancelar">
+                                    <i class="bi bi-arrow-left me-1"></i> Cancelar
+                                </button>
+                                <button type="submit" class="btn btn-primary" disabled="@_guardando">
+                                    @if (_guardando)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-1"></span>
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-check-lg me-1"></i>
+                                    }
+                                    @(_editando ? "Actualizar" : "Guardar")
+                                </button>
+                            </div>
+                        </EditForm>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int? id { get; set; }
+
+    private const int IdRolDocente = 6;
+
+    private bool _editando;
+    private bool _cargando;
+    private bool _guardando;
+    private string? _error;
+
+    private DocenteFormModel _formularioModel = new();
+
+    private List<FilialDto>? _filiales;
+    private List<GradoDto>? _grados;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _editando = id.HasValue;
+        _cargando = true;
+        _error = null;
+        _formularioModel = new DocenteFormModel();
+
+        try
+        {
+            await CargarCatalogos();
+
+            if (_editando)
+                await CargarDocente();
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private async Task CargarCatalogos()
+    {
+        try
+        {
+            _filiales = await CatalogosApiService.GetFilialesAsync() ?? new();
+            _grados = await CatalogosApiService.GetGradosAsync() ?? new();
+        }
+        catch
+        {
+            _error = "Error al cargar los catálogos. Intente recargar la página.";
+        }
+    }
+
+    private async Task CargarDocente()
+    {
+        if (!id.HasValue) return;
+
+        try
+        {
+            var docente = await DocentesApiService.GetByIdAsync(id.Value);
+            if (docente == null)
+            {
+                _error = "Docente no encontrado.";
+                return;
+            }
+
+            _formularioModel.NombreDoc = docente.NombreDoc;
+            _formularioModel.ApellidoDoc = docente.ApellidoDoc;
+            _formularioModel.Ci = docente.Ci;
+            _formularioModel.Telefono = docente.Telefono;
+            _formularioModel.Login = docente.Login;
+
+            _formularioModel.IdFilial = _filiales?.FirstOrDefault(f => f.NombreFilial == docente.NombreFilial)?.IdFilial ?? 0;
+            _formularioModel.IdGrado = _grados?.FirstOrDefault(g => g.NombreGrado == docente.NombreGrado)?.IdGrado ?? 0;
+        }
+        catch
+        {
+            _error = "Error al cargar los datos del docente.";
+        }
+    }
+
+    private async Task Guardar()
+    {
+        _guardando = true;
+        _error = null;
+
+        // Validar contraseña en modo creación
+        if (!_editando && string.IsNullOrWhiteSpace(_formularioModel.Password))
+        {
+            _error = "La contraseña es requerida.";
+            _guardando = false;
+            return;
+        }
+
+        try
+        {
+            HttpResponseMessage response;
+
+            if (_editando && id.HasValue)
+            {
+                var dto = new ActualizarDocenteDto(
+                    _formularioModel.NombreDoc,
+                    _formularioModel.ApellidoDoc,
+                    _formularioModel.IdFilial,
+                    _formularioModel.Ci,
+                    _formularioModel.Telefono,
+                    _formularioModel.IdGrado,
+                    _formularioModel.Login
+                );
+                response = await DocentesApiService.ActualizarAsync(id.Value, dto);
+            }
+            else
+            {
+                var dto = new CrearDocenteDto(
+                    _formularioModel.NombreDoc,
+                    _formularioModel.ApellidoDoc,
+                    _formularioModel.IdFilial,
+                    _formularioModel.Ci,
+                    _formularioModel.Telefono,
+                    _formularioModel.IdGrado,
+                    IdRolDocente,
+                    _formularioModel.Login,
+                    _formularioModel.Password!
+                );
+                response = await DocentesApiService.CrearAsync(dto);
+            }
+
+            if (response.IsSuccessStatusCode)
+            {
+                NavigationManager.NavigateTo("/docentes");
+            }
+            else if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
+            {
+                var body = await response.Content.ReadAsStringAsync();
+                if (body.Contains("CI", StringComparison.OrdinalIgnoreCase) ||
+                    body.Contains("ci", StringComparison.OrdinalIgnoreCase))
+                    _error = "Ya existe un docente con este CI.";
+                else if (body.Contains("login", StringComparison.OrdinalIgnoreCase) ||
+                         body.Contains("Login", StringComparison.OrdinalIgnoreCase))
+                    _error = "Ya existe un docente con este login.";
+                else
+                    _error = "Ya existe un docente con este CI o login.";
+            }
+            else
+            {
+                _error = response.StatusCode switch
+                {
+                    System.Net.HttpStatusCode.NotFound => "Alguno de los catálogos seleccionados no existe.",
+                    System.Net.HttpStatusCode.BadRequest => "Datos inválidos. Verifique los campos.",
+                    System.Net.HttpStatusCode.Forbidden => "No tiene permisos para realizar esta acción.",
+                    _ => "Error al guardar el docente."
+                };
+            }
+        }
+        catch
+        {
+            _error = "Error al guardar el docente.";
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void Cancelar() => NavigationManager.NavigateTo("/docentes");
+    private void LimpiarError() => _error = null;
+
+    private class DocenteFormModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El nombre es requerido.")]
+        [System.ComponentModel.DataAnnotations.MaxLength(100, ErrorMessage = "El nombre no puede superar 100 caracteres.")]
+        public string NombreDoc { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El apellido es requerido.")]
+        [System.ComponentModel.DataAnnotations.MaxLength(100, ErrorMessage = "El apellido no puede superar 100 caracteres.")]
+        public string ApellidoDoc { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El CI es requerido.")]
+        [System.ComponentModel.DataAnnotations.MaxLength(20, ErrorMessage = "El CI no puede superar 20 caracteres.")]
+        public string Ci { get; set; } = string.Empty;
+
+        public int Telefono { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Range(1, int.MaxValue, ErrorMessage = "Seleccione una filial.")]
+        public int IdFilial { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Range(1, int.MaxValue, ErrorMessage = "Seleccione un grado.")]
+        public int IdGrado { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El login es requerido.")]
+        [System.ComponentModel.DataAnnotations.MaxLength(50, ErrorMessage = "El login no puede superar 50 caracteres.")]
+        public string Login { get; set; } = string.Empty;
+
+        // Password solo es requerida en modo creación; la validación se hace en Guardar()
+        [System.ComponentModel.DataAnnotations.MinLength(6, ErrorMessage = "La contraseña debe tener al menos 6 caracteres.")]
+        public string? Password { get; set; }
+    }
+}

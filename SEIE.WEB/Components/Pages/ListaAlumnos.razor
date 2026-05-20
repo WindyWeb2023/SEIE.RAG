@@ -1,0 +1,353 @@
+@page "/alumnos"
+@attribute [Authorize(Roles = "Administrador,Secretaria")]
+@inject AlumnosApiService AlumnosApiService
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
+
+<PageTitle>Lista de Alumnos — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3 class="card-title mb-0">Lista de Alumnos</h3>
+                    <button class="btn btn-primary" @onclick="CrearNuevo">
+                        <i class="bi bi-plus-lg me-1"></i> Nuevo Alumno
+                    </button>
+                </div>
+                <div class="card-body">
+                    <!-- Filtros de búsqueda -->
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Buscar por CI</label>
+                            <input class="form-control" @bind="busquedaCi" placeholder="Ingrese CI exacto" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Buscar por Nombre</label>
+                            <input class="form-control" @bind="busquedaNombre" placeholder="Ingrese nombre" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">&nbsp;</label>
+                            <div class="d-grid gap-2 d-md-flex">
+                                <button class="btn btn-outline-primary flex-grow-1" @onclick="Buscar">
+                                    <i class="bi bi-search me-1"></i> Buscar
+                                </button>
+                                @if (_busquedaActiva)
+                                {
+                                    <button class="btn btn-outline-secondary" @onclick="LimpiarBusqueda" title="Limpiar búsqueda">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (_cargando)
+                    {
+                        <div class="text-center py-4">
+                            <div class="spinner-border" role="status">
+                                <span class="visually-hidden">Cargando...</span>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        @if (_error != null)
+                        {
+                            <div class="alert alert-danger" role="alert">
+                                @_error
+                                <button type="button" class="btn-close float-end" @onclick="LimpiarError"></button>
+                            </div>
+                        }
+
+                        <!-- Tabla de alumnos -->
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>CI</th>
+                                        <th>Nombre Completo</th>
+                                        <th>Filial</th>
+                                        <th>Idioma</th>
+                                        <th>Grado</th>
+                                        <th>Beca</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (_alumnosMostrados?.Any() == true)
+                                    {
+                                        @foreach (var alumno in _alumnosMostrados)
+                                        {
+                                            <tr>
+                                                <td>@alumno.CiAlum</td>
+                                                <td>@alumno.NombreAlum @alumno.ApellidoAlumn</td>
+                                                <td>@alumno.NombreFilial</td>
+                                                <td>@alumno.NombreIdioma</td>
+                                                <td>@alumno.NombreGrado</td>
+                                                <td>
+                                                    @if (alumno.DescuentoBeca > 0)
+                                                    {
+                                                        <span class="badge bg-success">@alumno.NombreBeca (@alumno.DescuentoBeca%)</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="text-muted">Sin beca</span>
+                                                    }
+                                                </td>
+                                                <td>
+                                                    <button class="btn btn-sm btn-outline-primary me-1"
+                                                            @onclick="() => EditarAlumno(alumno.IdAlumno)"
+                                                            title="Editar">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </button>
+                                                    <button class="btn btn-sm btn-outline-info me-1"
+                                                            @onclick="() => VerDetalle(alumno.IdAlumno)"
+                                                            title="Ver detalle">
+                                                        <i class="bi bi-eye"></i>
+                                                    </button>
+                                                    <AuthorizeView Roles="Administrador">
+                                                        <Authorized>
+                                                            <button class="btn btn-sm btn-outline-danger"
+                                                                    @onclick="() => EliminarAlumno(alumno)"
+                                                                    title="Eliminar">
+                                                                <i class="bi bi-trash"></i>
+                                                            </button>
+                                                        </Authorized>
+                                                    </AuthorizeView>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <tr>
+                                            <td colspan="7" class="text-center text-muted py-4">
+                                                No se encontraron alumnos
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Paginación (solo cuando no hay búsqueda activa) -->
+                        @if (!_busquedaActiva && _totalPaginas > 1)
+                        {
+                            <div class="d-flex justify-content-between align-items-center mt-3">
+                                <div class="text-muted small">
+                                    Página @_paginaActual de @_totalPaginas (@_totalRegistros registros totales)
+                                </div>
+                                <div class="btn-group" role="group">
+                                    <button class="btn btn-outline-secondary btn-sm"
+                                            @onclick="PaginaAnterior"
+                                            disabled="@(_paginaActual <= 1)">
+                                        <i class="bi bi-chevron-left"></i>
+                                    </button>
+                                    @for (int i = Math.Max(1, _paginaActual - 2); i <= Math.Min(_totalPaginas, _paginaActual + 2); i++)
+                                    {
+                                        var pagina = i;
+                                        <button class="btn btn-sm @(pagina == _paginaActual ? "btn-primary" : "btn-outline-secondary")"
+                                                @onclick="() => IrAPagina(pagina)">
+                                            @pagina
+                                        </button>
+                                    }
+                                    <button class="btn btn-outline-secondary btn-sm"
+                                            @onclick="PaginaSiguiente"
+                                            disabled="@(_paginaActual >= _totalPaginas)">
+                                        <i class="bi bi-chevron-right"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<AlumnoDto>? _alumnos;           // lista cargada del servidor
+    private List<AlumnoDto>? _alumnosMostrados;  // lista filtrada que se muestra
+    private bool _cargando;
+    private string? _error;
+    private int _paginaActual = 1;
+    private int _totalPaginas = 1;
+    private int _totalRegistros = 0;
+    private bool _busquedaActiva;
+    private string busquedaCi = string.Empty;
+    private string busquedaNombre = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarAlumnos();
+    }
+
+    private async Task CargarAlumnos()
+    {
+        _cargando = true;
+        _error = null;
+        _busquedaActiva = false;
+
+        // Búsqueda por CI: llama al endpoint específico /ci/{ci}
+        if (!string.IsNullOrWhiteSpace(busquedaCi) && int.TryParse(busquedaCi.Trim(), out var ci))
+        {
+            _busquedaActiva = true;
+            try
+            {
+                var alumno = await AlumnosApiService.GetByCiAsync(ci);
+                if (alumno != null)
+                {
+                    _alumnosMostrados = new List<AlumnoDto> { alumno };
+                    _alumnos = _alumnosMostrados;
+                }
+                else
+                {
+                    _alumnosMostrados = new List<AlumnoDto>();
+                    _alumnos = _alumnosMostrados;
+                    _error = $"No se encontró ningún alumno con CI {ci}.";
+                }
+            }
+            catch
+            {
+                _error = "Error al buscar el alumno por CI.";
+                _alumnosMostrados = new List<AlumnoDto>();
+            }
+            finally
+            {
+                _cargando = false;
+            }
+            return;
+        }
+
+        // Carga paginada normal; filtrado por nombre se hace en cliente
+        try
+        {
+            var resultado = await AlumnosApiService.GetPaginadoAsync(_paginaActual, 50);
+            if (resultado != null)
+            {
+                _alumnos = resultado.Items;
+                _paginaActual = resultado.Pagina;
+                _totalRegistros = resultado.TotalRegistros;
+                _totalPaginas = (int)Math.Ceiling((double)_totalRegistros / resultado.TamanoPagina);
+            }
+            else
+            {
+                _alumnos = new List<AlumnoDto>();
+            }
+
+            // Filtrado por nombre en cliente
+            if (!string.IsNullOrWhiteSpace(busquedaNombre))
+            {
+                _busquedaActiva = true;
+                var filtro = busquedaNombre.Trim().ToLowerInvariant();
+                _alumnosMostrados = _alumnos
+                    .Where(a => a.NombreAlum.ToLowerInvariant().Contains(filtro)
+                             || a.ApellidoAlumn.ToLowerInvariant().Contains(filtro))
+                    .ToList();
+            }
+            else
+            {
+                _alumnosMostrados = _alumnos;
+            }
+        }
+        catch (HttpRequestException ex)
+        {
+            _error = ex.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Unauthorized => "No autorizado.",
+                System.Net.HttpStatusCode.Forbidden => "No tiene permisos para realizar esta acción.",
+                _ => "Error al cargar los alumnos."
+            };
+            _alumnosMostrados = new List<AlumnoDto>();
+        }
+        catch
+        {
+            _error = "Error al cargar los alumnos.";
+            _alumnosMostrados = new List<AlumnoDto>();
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private async Task Buscar()
+    {
+        _paginaActual = 1;
+        await CargarAlumnos();
+    }
+
+    private async Task LimpiarBusqueda()
+    {
+        busquedaCi = string.Empty;
+        busquedaNombre = string.Empty;
+        _paginaActual = 1;
+        await CargarAlumnos();
+    }
+
+    private async Task PaginaAnterior()
+    {
+        if (_paginaActual > 1)
+        {
+            _paginaActual--;
+            await CargarAlumnos();
+        }
+    }
+
+    private async Task PaginaSiguiente()
+    {
+        if (_paginaActual < _totalPaginas)
+        {
+            _paginaActual++;
+            await CargarAlumnos();
+        }
+    }
+
+    private async Task IrAPagina(int pagina)
+    {
+        _paginaActual = pagina;
+        await CargarAlumnos();
+    }
+
+    private void CrearNuevo() => NavigationManager.NavigateTo("/alumnos/nuevo");
+    private void EditarAlumno(int id) => NavigationManager.NavigateTo($"/alumnos/editar/{id}");
+    private void VerDetalle(int id) => NavigationManager.NavigateTo($"/alumnos/detalle/{id}");
+
+    private async Task EliminarAlumno(AlumnoDto alumno)
+    {
+        var nombreCompleto = $"{alumno.NombreAlum} {alumno.ApellidoAlumn}";
+        var confirmado = await JS.InvokeAsync<bool>("confirm",
+            $"¿Está seguro de que desea eliminar al alumno {nombreCompleto}?");
+        if (!confirmado) return;
+
+        _error = null;
+
+        try
+        {
+            var response = await AlumnosApiService.EliminarAsync(alumno.IdAlumno);
+            if (response.IsSuccessStatusCode)
+            {
+                await CargarAlumnos();
+            }
+            else
+            {
+                _error = response.StatusCode switch
+                {
+                    System.Net.HttpStatusCode.NotFound => "Alumno no encontrado.",
+                    System.Net.HttpStatusCode.Conflict => "No se puede eliminar el alumno porque tiene inscripciones activas.",
+                    System.Net.HttpStatusCode.Forbidden => "No tiene permisos para realizar esta acción.",
+                    _ => "Error al eliminar el alumno."
+                };
+            }
+        }
+        catch
+        {
+            _error = "Error al eliminar el alumno.";
+        }
+    }
+
+    private void LimpiarError() => _error = null;
+}

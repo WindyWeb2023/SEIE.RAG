@@ -1,0 +1,177 @@
+@page "/reportes/asistencia"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Administrador,Académico")]
+@inject ReportesApiService ReportesService
+@inject CursosApiService CursosService
+
+<PageTitle>Reporte de Asistencia — SEIE</PageTitle>
+
+<div class="container-fluid mt-4">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-calendar-check-fill me-2"></i>Reporte de Asistencia por Curso</h3>
+        </div>
+        <div class="card-body">
+
+            <!-- Filtro -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-5">
+                    <label class="form-label">Curso</label>
+                    <select class="form-select" @bind="_cursoId">
+                        <option value="0">-- Seleccione un curso --</option>
+                        @foreach (var c in _cursos)
+                        {
+                            <option value="@c.IdAula">@c.NombreCurso — @c.NombreDocente (@c.Turno @c.Hora)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button class="btn btn-primary w-100" @onclick="GenerarReporte" disabled="@_cargando">
+                        @if (_cargando)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-bar-chart me-1"></i>
+                        }
+                        Generar Reporte
+                    </button>
+                </div>
+            </div>
+
+            @if (_mensajeError != null)
+            {
+                <div class="alert alert-danger alert-dismissible" role="alert">
+                    <i class="bi bi-exclamation-triangle me-2"></i>@_mensajeError
+                    <button type="button" class="btn-close" @onclick="() => _mensajeError = null"></button>
+                </div>
+            }
+
+            @if (_cargando)
+            {
+                <div class="text-center py-4">
+                    <span class="spinner-border text-primary"></span>
+                    <p class="mt-2 text-muted">Cargando reporte...</p>
+                </div>
+            }
+            else if (_datos != null)
+            {
+                <div class="mb-2 text-muted">@_datos.Count alumno(s) en el reporte</div>
+
+                @if (_datos.Count == 0)
+                {
+                    <div class="alert alert-info">No se encontraron registros de asistencia para el curso seleccionado.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-striped table-bordered align-middle table-sm">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Alumno</th>
+                                    @for (int c = 1; c <= 15; c++)
+                                    {
+                                        <th class="text-center">C@c</th>
+                                    }
+                                    <th class="text-center">% Asistencia</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{ int i = 1; }
+                                @foreach (var d in _datos)
+                                {
+                                    <tr>
+                                        <td>@i</td>
+                                        <td>@d.NombreAlumno</td>
+                                        @for (int c = 0; c < 15; c++)
+                                        {
+                                            var estado = d.Clases != null && c < d.Clases.Length ? d.Clases[c] : "—";
+                                            <td class="text-center">
+                                                @if (estado == "Presente")
+                                                {
+                                                    <span class="badge bg-success" title="Presente">P</span>
+                                                }
+                                                else if (estado == "Ausente")
+                                                {
+                                                    <span class="badge bg-danger" title="Ausente">A</span>
+                                                }
+                                                else if (estado == "Justificado")
+                                                {
+                                                    <span class="badge bg-warning text-dark" title="Justificado">J</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">—</span>
+                                                }
+                                            </td>
+                                        }
+                                        <td class="text-center fw-bold">
+                                            <span class="badge @(d.PorcentajeAsistencia >= 75 ? "bg-success" : "bg-danger")">
+                                                @d.PorcentajeAsistencia.ToString("F1")%
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    i++;
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-2 small text-muted">
+                        <span class="badge bg-success me-1">P</span> Presente &nbsp;
+                        <span class="badge bg-danger me-1">A</span> Ausente &nbsp;
+                        <span class="badge bg-warning text-dark me-1">J</span> Justificado
+                    </div>
+                }
+            }
+
+        </div>
+    </div>
+</div>
+
+@code {
+    private int _cursoId;
+    private bool _cargando;
+    private string? _mensajeError;
+    private List<ReporteAsistenciaCursoDto>? _datos;
+    private List<CursoDto> _cursos = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _cursos = await CursosService.GetAllAsync() ?? new();
+        }
+        catch
+        {
+            _mensajeError = "Error al cargar los cursos.";
+        }
+    }
+
+    private async Task GenerarReporte()
+    {
+        if (_cursoId <= 0)
+        {
+            _mensajeError = "Seleccione un curso.";
+            return;
+        }
+
+        _cargando = true;
+        _mensajeError = null;
+        _datos = null;
+
+        try
+        {
+            _datos = await ReportesService.GetAsistenciaPorCursoAsync(_cursoId) ?? new();
+        }
+        catch
+        {
+            _mensajeError = "Error al generar el reporte.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+}

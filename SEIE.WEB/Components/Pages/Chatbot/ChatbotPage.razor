@@ -1,0 +1,189 @@
+@* CHATBOT DESHABILITADO - Implementar en versión futura *@
+@* 
+@page "/chatbot"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject ChatbotApiService ChatbotApiService
+
+<PageTitle>Chatbot — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-9">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white d-flex align-items-center gap-2">
+                    <i class="bi bi-chat-dots-fill fs-5"></i>
+                    <h5 class="mb-0">Asistente Académico SEIE</h5>
+                </div>
+
+                <!-- Historial de conversación -->
+                <div class="card-body p-0">
+                    <div id="chat-history" class="chat-history p-3"
+                         style="height: 420px; overflow-y: auto; background: #f8f9fa;">
+
+                        @if (!_mensajes.Any())
+                        {
+                            <div class="text-center text-muted py-5">
+                                <i class="bi bi-chat-square-text fs-1 d-block mb-2"></i>
+                                <p class="mb-0">Hola, soy tu asistente académico.</p>
+                                <p class="small">Puedes preguntarme sobre calificaciones, asistencia, pensiones y más.</p>
+                            </div>
+                        }
+
+                        @foreach (var msg in _mensajes)
+                        {
+                            @if (msg.EsUsuario)
+                            {
+                                <!-- Burbuja del usuario -->
+                                <div class="d-flex justify-content-end mb-3">
+                                    <div class="chat-bubble chat-bubble-user bg-primary text-white rounded-3 px-3 py-2"
+                                         style="max-width: 75%;">
+                                        @msg.Texto
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <!-- Burbuja del bot -->
+                                <div class="d-flex justify-content-start mb-3">
+                                    <div class="chat-bubble chat-bubble-bot bg-white border rounded-3 px-3 py-2"
+                                         style="max-width: 75%;">
+                                        @if (msg.EsError)
+                                        {
+                                            <span class="text-danger">
+                                                <i class="bi bi-exclamation-triangle-fill me-1"></i>@msg.Texto
+                                            </span>
+                                        }
+                                        else if (msg.EsSinInfo)
+                                        {
+                                            <span class="text-warning">
+                                                <i class="bi bi-info-circle-fill me-1"></i>@msg.Texto
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span>@msg.Texto</span>
+                                        }
+
+                                        @if (msg.Fuentes?.Any() == true)
+                                        {
+                                            <div class="mt-2 pt-2 border-top">
+                                                <small class="text-muted">
+                                                    <i class="bi bi-link-45deg"></i> Fuentes:
+                                                    @string.Join(", ", msg.Fuentes)
+                                                </small>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        }
+
+                        @if (_cargando)
+                        {
+                            <div class="d-flex justify-content-start mb-3">
+                                <div class="chat-bubble chat-bubble-bot bg-white border rounded-3 px-3 py-2">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="spinner-border spinner-border-sm text-primary" role="status">
+                                            <span class="visually-hidden">Procesando...</span>
+                                        </div>
+                                        <span class="text-muted small">Procesando tu consulta...</span>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <!-- Campo de entrada -->
+                <div class="card-footer bg-white border-top p-3">
+                    <div class="input-group">
+                        <input type="text"
+                               class="form-control"
+                               placeholder="Escribe tu pregunta aquí..."
+                               @bind="_pregunta"
+                               @bind:event="oninput"
+                               @onkeydown="OnKeyDown"
+                               disabled="@_cargando"
+                               maxlength="500" />
+                        <button class="btn btn-primary"
+                                @onclick="EnviarPregunta"
+                                disabled="@(_cargando || string.IsNullOrWhiteSpace(_pregunta))">
+                            @if (_cargando)
+                            {
+                                <span class="spinner-border spinner-border-sm" role="status"></span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-send-fill"></i>
+                            }
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string _pregunta = string.Empty;
+    private bool _cargando;
+    private List<MensajeChat> _mensajes = new();
+
+    private async Task EnviarPregunta()
+    {
+        var texto = _pregunta.Trim();
+        if (string.IsNullOrWhiteSpace(texto) || _cargando) return;
+
+        _mensajes.Add(new MensajeChat(texto, EsUsuario: true));
+        _pregunta = string.Empty;
+        _cargando = true;
+        StateHasChanged();
+
+        var resultado = await ChatbotApiService.ConsultarAsync(texto);
+
+        if (resultado.StatusCode == 503)
+        {
+            _mensajes.Add(new MensajeChat(
+                "El servicio de chatbot no está disponible en este momento. Por favor, intenta más tarde.",
+                EsUsuario: false, EsError: true));
+        }
+        else if (resultado.Error != null || resultado.Respuesta == null)
+        {
+            _mensajes.Add(new MensajeChat(
+                "Ocurrió un error al procesar tu consulta. Por favor, intenta de nuevo.",
+                EsUsuario: false, EsError: true));
+        }
+        else if (!resultado.Respuesta.InformacionEncontrada)
+        {
+            _mensajes.Add(new MensajeChat(
+                "No se encontró información relevante para tu consulta.",
+                EsUsuario: false, EsSinInfo: true));
+        }
+        else
+        {
+            _mensajes.Add(new MensajeChat(
+                resultado.Respuesta.Respuesta,
+                EsUsuario: false,
+                Fuentes: resultado.Respuesta.Fuentes));
+        }
+
+        _cargando = false;
+        StateHasChanged();
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey)
+            await EnviarPregunta();
+    }
+
+    private record MensajeChat(
+        string Texto,
+        bool EsUsuario,
+        bool EsError = false,
+        bool EsSinInfo = false,
+        List<string>? Fuentes = null
+    );
+}
+*@

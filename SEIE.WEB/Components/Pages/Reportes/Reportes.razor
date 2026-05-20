@@ -1,0 +1,79 @@
+@page "/reportes"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Administrador,Académico,Cajero,Secretaria")]
+
+<PageTitle>Reportes — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-bar-chart-fill me-2"></i>Módulo de Reportes</h3>
+        </div>
+        <div class="card-body">
+            <p class="text-muted mb-4">Seleccione el tipo de reporte que desea generar.</p>
+            <div class="row g-3">
+
+                <AuthorizeView Roles="Administrador,Secretaria">
+                    <Authorized>
+                        <div class="col-md-4">
+                            <a href="/reportes/alumnos" class="card text-decoration-none h-100 border-primary">
+                                <div class="card-body text-center py-4">
+                                    <i class="bi bi-people-fill fs-1 text-primary mb-2 d-block"></i>
+                                    <h5 class="card-title">Alumnos por Filial</h5>
+                                    <p class="card-text text-muted small">Listado de alumnos con CI, idioma, beca y curso.</p>
+                                </div>
+                            </a>
+                        </div>
+                    </Authorized>
+                </AuthorizeView>
+
+                <AuthorizeView Roles="Administrador,Académico">
+                    <Authorized>
+                        <div class="col-md-4">
+                            <a href="/reportes/calificaciones" class="card text-decoration-none h-100 border-success">
+                                <div class="card-body text-center py-4">
+                                    <i class="bi bi-award-fill fs-1 text-success mb-2 d-block"></i>
+                                    <h5 class="card-title">Calificaciones por Curso</h5>
+                                    <p class="card-text text-muted small">Notas de práctica, examen, promedio general y observación.</p>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-md-4">
+                            <a href="/reportes/asistencia" class="card text-decoration-none h-100 border-info">
+                                <div class="card-body text-center py-4">
+                                    <i class="bi bi-calendar-check-fill fs-1 text-info mb-2 d-block"></i>
+                                    <h5 class="card-title">Asistencia por Curso</h5>
+                                    <p class="card-text text-muted small">Estado de las 15 clases y porcentaje de asistencia.</p>
+                                </div>
+                            </a>
+                        </div>
+                    </Authorized>
+                </AuthorizeView>
+
+                <AuthorizeView Roles="Administrador,Cajero">
+                    <Authorized>
+                        <div class="col-md-4">
+                            <a href="/reportes/pensiones" class="card text-decoration-none h-100 border-warning">
+                                <div class="card-body text-center py-4">
+                                    <i class="bi bi-cash-coin fs-1 text-warning mb-2 d-block"></i>
+                                    <h5 class="card-title">Pensiones por Año</h5>
+                                    <p class="card-text text-muted small">Estado mensual de pensiones y total acumulado pagado.</p>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-md-4">
+                            <a href="/reportes/ventas" class="card text-decoration-none h-100 border-danger">
+                                <div class="card-body text-center py-4">
+                                    <i class="bi bi-cart-fill fs-1 text-danger mb-2 d-block"></i>
+                                    <h5 class="card-title">Ventas por Período</h5>
+                                    <p class="card-text text-muted small">Ventas de libros por rango de fechas con gran total.</p>
+                                </div>
+                            </a>
+                        </div>
+                    </Authorized>
+                </AuthorizeView>
+
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,170 @@
+@page "/docentes"
+@attribute [Authorize(Roles = "Administrador,Secretaria")]
+@inject DocentesApiService DocentesApiService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Lista de Docentes — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3 class="card-title mb-0">Lista de Docentes</h3>
+                    <button class="btn btn-primary" @onclick="CrearNuevo">
+                        <i class="bi bi-plus-lg me-1"></i> Nuevo Docente
+                    </button>
+                </div>
+                <div class="card-body">
+                    <!-- Filtros de búsqueda -->
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Buscar por CI</label>
+                            <input class="form-control" @bind="busquedaCi" placeholder="Ingrese CI" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Buscar por Nombre</label>
+                            <input class="form-control" @bind="busquedaNombre" placeholder="Ingrese nombre" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">&nbsp;</label>
+                            <div class="d-grid">
+                                <button class="btn btn-outline-primary" @onclick="Buscar">
+                                    <i class="bi bi-search me-1"></i> Buscar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (_cargando)
+                    {
+                        <div class="text-center">
+                            <div class="spinner-border" role="status">
+                                <span class="visually-hidden">Cargando...</span>
+                            </div>
+                        </div>
+                    }
+                    else if (_error != null)
+                    {
+                        <div class="alert alert-danger" role="alert">
+                            @_error
+                            <button type="button" class="btn-close float-end" @onclick="LimpiarError"></button>
+                        </div>
+                    }
+                    else
+                    {
+                        <!-- Tabla de docentes -->
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>CI</th>
+                                        <th>Nombre Completo</th>
+                                        <th>Login</th>
+                                        <th>Filial</th>
+                                        <th>Grado</th>
+                                        <th>Teléfono</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (_docentes?.Any() == true)
+                                    {
+                                        @foreach (var docente in _docentes)
+                                        {
+                                            <tr>
+                                                <td>@docente.Ci</td>
+                                                <td>@docente.NombreDoc @docente.ApellidoDoc</td>
+                                                <td>@docente.Login</td>
+                                                <td>@docente.NombreFilial</td>
+                                                <td>@docente.NombreGrado</td>
+                                                <td>@(docente.Telefono > 0 ? docente.Telefono.ToString() : "No registrado")</td>
+                                                <td>
+                                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => EditarDocente(docente.IdDocente)">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <tr>
+                                            <td colspan="7" class="text-center text-muted">
+                                                No se encontraron docentes
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<DocenteDto>? _docentes;
+    private bool _cargando;
+    private string? _error;
+    private string busquedaCi = string.Empty;
+    private string busquedaNombre = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDocentes();
+    }
+
+    private async Task CargarDocentes()
+    {
+        _cargando = true;
+        _error = null;
+
+        try
+        {
+            _docentes = await DocentesApiService.GetAllAsync();
+        }
+        catch (HttpRequestException ex)
+        {
+            _error = ex.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Unauthorized => "No autorizado.",
+                System.Net.HttpStatusCode.Forbidden => "No tiene permisos para realizar esta acción.",
+                _ => "Error al cargar los docentes."
+            };
+        }
+        catch
+        {
+            _error = "Error al cargar los docentes.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private async Task Buscar()
+    {
+        await CargarDocentes();
+
+        if (!string.IsNullOrEmpty(busquedaCi))
+        {
+            _docentes = _docentes?.Where(d => d.Ci.Contains(busquedaCi, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        if (!string.IsNullOrEmpty(busquedaNombre))
+        {
+            _docentes = _docentes?.Where(d =>
+                d.NombreDoc.Contains(busquedaNombre, StringComparison.OrdinalIgnoreCase) ||
+                d.ApellidoDoc.Contains(busquedaNombre, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+    }
+
+    private void CrearNuevo() => NavigationManager.NavigateTo("/docentes/nuevo");
+
+    private void EditarDocente(int id) => NavigationManager.NavigateTo($"/docentes/editar/{id}");
+
+    private void LimpiarError() => _error = null;
+}

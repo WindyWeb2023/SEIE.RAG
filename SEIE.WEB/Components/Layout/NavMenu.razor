@@ -1,0 +1,146 @@
+﻿<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">SEIE</a>
+    </div>
+</div>
+
+<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="nav flex-column">
+
+        @* Inicio — visible para todos los autenticados *@
+        <AuthorizeView>
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                        <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Inicio
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        @* Alumnos — Administrador y Secretaria *@
+        <AuthorizeView Roles="Administrador,Secretaria">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="alumnos">
+                        <span class="bi bi-people-fill-nav-menu" aria-hidden="true"></span> Alumnos
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        @* Docentes — Administrador y Secretaria *@
+        <AuthorizeView Roles="Administrador,Secretaria">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="docentes">
+                        <span class="bi bi-person-badge-fill-nav-menu" aria-hidden="true"></span> Docentes
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        @* Cursos — Administrador, Secretaria y Académico *@
+        <AuthorizeView Roles="Administrador,Secretaria,Académico">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="cursos">
+                        <span class="bi bi-book-fill-nav-menu" aria-hidden="true"></span> Cursos
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        @* Inscripciones — Administrador y Secretaria *@
+        <AuthorizeView Roles="Administrador,Secretaria">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="inscripciones">
+                        <span class="bi bi-clipboard-check-fill-nav-menu" aria-hidden="true"></span> Inscripciones
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        @* Asistencia — Administrador, Académico y Alumno (solo lectura) *@
+        <AuthorizeView Roles="Administrador,Académico,Alumno">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="asistencia">
+                        <span class="bi bi-calendar-check-fill-nav-menu" aria-hidden="true"></span> Asistencia
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        @* Calificaciones — Administrador, Académico y Alumno (solo lectura) *@
+        <AuthorizeView Roles="Administrador,Académico,Alumno">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="calificaciones">
+                        <span class="bi bi-award-fill-nav-menu" aria-hidden="true"></span> Calificaciones
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        @* Pensiones — Administrador, Cajero y Alumno (solo lectura) *@
+        <AuthorizeView Roles="Administrador,Cajero,Alumno">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="pensiones">
+                        <span class="bi bi-cash-coin-nav-menu" aria-hidden="true"></span> Pensiones
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        @* Ventas — Administrador y Cajero *@
+        <AuthorizeView Roles="Administrador,Cajero">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="ventas">
+                        <span class="bi bi-cart-fill-nav-menu" aria-hidden="true"></span> Ventas
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        @* Reportes — Administrador, Académico y Cajero *@
+        <AuthorizeView Roles="Administrador,Académico,Cajero">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="reportes">
+                        <span class="bi bi-bar-chart-fill-nav-menu" aria-hidden="true"></span> Reportes
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        @* Catálogos — solo Administrador *@
+        <AuthorizeView Roles="Administrador">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="catalogos">
+                        <span class="bi bi-gear-fill-nav-menu" aria-hidden="true"></span> Servicios
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        @* CHATBOT DESHABILITADO - Implementar en versión futura *@
+        @* Chatbot — todos los roles autenticados *@
+        @*<AuthorizeView>
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="chatbot">
+                        <span class="bi bi-chat-dots-fill-nav-menu" aria-hidden="true"></span> Chatbot
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>*@
+
+    </nav>
+</div>

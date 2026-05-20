@@ -1,0 +1,509 @@
+@page "/pensiones"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Administrador,Cajero,Alumno")]
+@inject PensionesApiService PensionesService
+@inject AlumnosApiService AlumnosService
+@inject NavigationManager NavigationManager
+@inject AuthenticationStateProvider AuthStateProvider
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+
+<PageTitle>Gestión de Pensiones — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-cash-coin me-2"></i>Gestión de Pensiones</h3>
+        </div>
+        <div class="card-body">
+
+            <!-- ── Búsqueda de alumno ──────────────────────────────────── -->
+            <AuthorizeView Roles="Administrador,Cajero">
+                <Authorized>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <label class="form-label">CI del Alumno</label>
+                            <input class="form-control" type="number" @bind="_ciBusqueda"
+                                   placeholder="Ingrese CI" @onkeydown="OnCiKeyDown" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Año</label>
+                            <input class="form-control" @bind="_anioBusqueda" placeholder="Ej: 2025" />
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <button class="btn btn-primary w-100" @onclick="BuscarAlumno" disabled="@_cargando">
+                                @if (_cargando)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1"></span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-search me-1"></i>
+                                }
+                                Buscar
+                            </button>
+                        </div>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
+
+            <!-- Mensajes de error / éxito -->
+            @if (_mensajeError != null)
+            {
+                <div class="alert alert-danger alert-dismissible" role="alert">
+                    <i class="bi bi-exclamation-triangle me-2"></i>@_mensajeError
+                    <button type="button" class="btn-close" @onclick="() => _mensajeError = null"></button>
+                </div>
+            }
+            @if (_mensajeExito != null)
+            {
+                <div class="alert alert-success alert-dismissible" role="alert">
+                    <i class="bi bi-check-circle me-2"></i>@_mensajeExito
+                    <button type="button" class="btn-close" @onclick="() => _mensajeExito = null"></button>
+                </div>
+            }
+
+            <!-- ── Info del alumno encontrado ─────────────────────────── -->
+            @if (_alumno != null)
+            {
+                <div class="card bg-light mb-4">
+                    <div class="card-body py-2">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <strong>Alumno:</strong> @_alumno.NombreAlum @_alumno.ApellidoAlumn
+                            </div>
+                            <div class="col-md-3">
+                                <strong>CI:</strong> @_alumno.CiAlum
+                            </div>
+                            <div class="col-md-3">
+                                <strong>Beca:</strong>
+                                @if (_alumno.DescuentoBeca > 0)
+                                {
+                                    <span class="badge bg-success">@_alumno.NombreBeca (@_alumno.DescuentoBeca%)</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Sin beca</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ── Sin pensión: formulario de creación ────────────── -->
+                @if (_pension == null)
+                {
+                    <AuthorizeView Roles="Administrador,Cajero">
+                        <Authorized>
+                            <div class="card border-warning mb-4">
+                                <div class="card-header bg-warning bg-opacity-25">
+                                    <h5 class="mb-0"><i class="bi bi-plus-circle me-2"></i>Crear Pensión para @_anioBusqueda</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row g-3">
+                                        <div class="col-md-4">
+                                            <label class="form-label">Monto Base (Bs.)</label>
+                                            <input class="form-control" type="number" min="1"
+                                                   @bind="_montoBase" @oninput="RecalcularMonto" />
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label">Monto con Descuento (Bs.)</label>
+                                            <input class="form-control" readonly value="@_montoConDescuento" />
+                                            @if (_alumno.DescuentoBeca > 0)
+                                            {
+                                                <small class="text-muted">Descuento @_alumno.DescuentoBeca% aplicado</small>
+                                            }
+                                        </div>
+                                        <div class="col-md-4 d-flex align-items-end">
+                                            <button class="btn btn-success w-100" @onclick="CrearPension" disabled="@_guardando">
+                                                @if (_guardando)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm me-1"></span>
+                                                }
+                                                else
+                                                {
+                                                    <i class="bi bi-save me-1"></i>
+                                                }
+                                                Crear Pensión
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </Authorized>
+                    </AuthorizeView>
+                    <AuthorizeView Roles="Alumno">
+                        <Authorized>
+                            <div class="alert alert-info">
+                                No existe pensión registrada para el año @_anioBusqueda.
+                            </div>
+                        </Authorized>
+                    </AuthorizeView>
+                }
+                else
+                {
+                    <!-- ── Pensión existente ───────────────────────────── -->
+                    <div class="row mb-3">
+                        <div class="col-md-3">
+                            <div class="card text-center border-primary">
+                                <div class="card-body py-2">
+                                    <div class="text-muted small">Monto mensual</div>
+                                    <div class="fs-4 fw-bold text-primary">Bs. @_pension.Monto</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card text-center border-success">
+                                <div class="card-body py-2">
+                                    <div class="text-muted small">Meses cancelados</div>
+                                    <div class="fs-4 fw-bold text-success">@_pension.Cantidad / 10</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card text-center border-info">
+                                <div class="card-body py-2">
+                                    <div class="text-muted small">Total pagado</div>
+                                    <div class="fs-4 fw-bold text-info">Bs. @_pension.Total</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 d-flex align-items-center justify-content-center">
+                            <a href="/pensiones/comprobante/@_pension.IdPension" class="btn btn-outline-secondary">
+                                <i class="bi bi-file-earmark-pdf me-1"></i>Ver Comprobante
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- ── Grilla de meses ────────────────────────────── -->
+                    <h5 class="mb-3">Estado de Meses — @_pension.Anio</h5>
+                    <div class="table-responsive mb-3">
+                        <table class="table table-bordered table-sm align-middle">
+                            <thead class="table-dark">
+                                <tr>
+                                    @foreach (var mes in _meses)
+                                    {
+                                        <th class="text-center">@mes</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    @foreach (var mes in _meses)
+                                    {
+                                        var estado = ObtenerEstadoMes(mes);
+                                        var cancelado = estado == "Cancelado";
+                                        <td class="text-center">
+                                            <AuthorizeView Roles="Administrador,Cajero">
+                                                <Authorized>
+                                                    <input type="checkbox"
+                                                           class="form-check-input"
+                                                           checked="@cancelado"
+                                                           disabled="@cancelado"
+                                                           @onchange="e => OnMesChanged(mes, (bool)(e.Value ?? false))" />
+                                                </Authorized>
+                                                <NotAuthorized>
+                                                    @if (cancelado)
+                                                    {
+                                                        <span class="badge bg-success">Cancelado</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-secondary">Pendiente</span>
+                                                    }
+                                                </NotAuthorized>
+                                            </AuthorizeView>
+                                            <div class="small mt-1 @(cancelado ? "text-success" : "text-muted")">
+                                                @(cancelado ? "Cancelado" : "Pendiente")
+                                            </div>
+                                        </td>
+                                    }
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <AuthorizeView Roles="Administrador,Cajero">
+                        <Authorized>
+                            @if (_mesesNuevos.Any())
+                            {
+                                <div class="d-flex gap-2 align-items-center mb-3">
+                                    <button class="btn btn-primary" @onclick="GuardarCambios" disabled="@_guardando">
+                                        @if (_guardando)
+                                        {
+                                            <span class="spinner-border spinner-border-sm me-1"></span>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-save me-1"></i>
+                                        }
+                                        Guardar Cambios (@_mesesNuevos.Count mes(es))
+                                    </button>
+                                    <button class="btn btn-outline-secondary" @onclick="DescartarCambios">
+                                        Descartar
+                                    </button>
+                                </div>
+                            }
+                        </Authorized>
+                    </AuthorizeView>
+                }
+            }
+
+        </div>
+    </div>
+</div>
+
+@code {
+    // ── Meses del año escolar ──────────────────────────────────────────────
+    private static readonly string[] _meses =
+    {
+        "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+        "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre"
+    };
+
+    // ── State ──────────────────────────────────────────────────────────────
+    private int _ciBusqueda;
+    private string _anioBusqueda = DateTime.Now.Year.ToString();
+    private bool _cargando;
+    private bool _guardando;
+    private string? _mensajeError;
+    private string? _mensajeExito;
+
+    private AlumnoDto? _alumno;
+    private PensionDto? _pension;
+
+    // Formulario de creación
+    private int _montoBase;
+    private int _montoConDescuento;
+
+    // Meses nuevamente marcados (pendiente → cancelado)
+    private List<string> _mesesNuevos = new();
+
+    // Nombre del usuario actual (para registrar en la pensión)
+    private string _usuarioActual = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        _usuarioActual = authState.User.Identity?.Name ?? "Sistema";
+
+        // Si es Alumno, cargar sus propios datos automáticamente
+        var idRol = authState.User.FindFirst("id_rol")?.Value;
+        if (idRol == "2")
+        {
+            var idUsuario = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (int.TryParse(idUsuario, out var alumnoId))
+            {
+                _cargando = true;
+                try
+                {
+                    _alumno = await AlumnosService.GetByIdAsync(alumnoId);
+                    if (_alumno != null)
+                    {
+                        _ciBusqueda = _alumno.CiAlum;
+                        await CargarPension();
+                    }
+                }
+                catch
+                {
+                    _mensajeError = "Error al cargar los datos del alumno.";
+                }
+                finally
+                {
+                    _cargando = false;
+                }
+            }
+        }
+    }
+
+    private async Task OnCiKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await BuscarAlumno();
+    }
+
+    private async Task BuscarAlumno()
+    {
+        if (_ciBusqueda <= 0)
+        {
+            _mensajeError = "Ingrese un CI válido.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(_anioBusqueda))
+        {
+            _mensajeError = "Ingrese el año.";
+            return;
+        }
+
+        _cargando = true;
+        _mensajeError = null;
+        _mensajeExito = null;
+        _alumno = null;
+        _pension = null;
+        _mesesNuevos.Clear();
+
+        try
+        {
+            _alumno = await AlumnosService.GetByCiAsync(_ciBusqueda);
+            if (_alumno == null)
+            {
+                _mensajeError = $"No se encontró ningún alumno con CI {_ciBusqueda}.";
+                return;
+            }
+
+            RecalcularMonto();
+            await CargarPension();
+        }
+        catch
+        {
+            _mensajeError = "Error al buscar el alumno.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private async Task CargarPension()
+    {
+        if (_alumno == null) return;
+        try
+        {
+            _pension = await PensionesService.GetByAlumnoAnioAsync(_alumno.IdAlumno, _anioBusqueda);
+            _mesesNuevos.Clear();
+        }
+        catch
+        {
+            _pension = null;
+        }
+    }
+
+    private void RecalcularMonto()
+    {
+        if (_alumno != null && _alumno.DescuentoBeca > 0)
+            _montoConDescuento = _montoBase - (_montoBase * _alumno.DescuentoBeca / 100);
+        else
+            _montoConDescuento = _montoBase;
+    }
+
+    private async Task CrearPension()
+    {
+        if (_alumno == null) return;
+        if (_montoBase <= 0)
+        {
+            _mensajeError = "El monto base debe ser mayor a 0.";
+            return;
+        }
+
+        _guardando = true;
+        _mensajeError = null;
+        _mensajeExito = null;
+
+        try
+        {
+            var dto = new CrearPensionDto(
+                IdAlumno: _alumno.IdAlumno,
+                CiAlum: _alumno.CiAlum.ToString(),
+                Fecha: DateTime.Now.ToString("dd/MM/yyyy"),
+                Anio: _anioBusqueda,
+                MontoBase: _montoBase,
+                Usuario: _usuarioActual
+            );
+
+            var response = await PensionesService.CrearAsync(dto);
+
+            if (response.IsSuccessStatusCode)
+            {
+                _mensajeExito = "Pensión creada correctamente.";
+                await CargarPension();
+            }
+            else if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
+            {
+                _mensajeError = $"Ya existe una pensión registrada para el año {_anioBusqueda}.";
+                await CargarPension();
+            }
+            else
+            {
+                _mensajeError = $"Error al crear la pensión ({(int)response.StatusCode}).";
+            }
+        }
+        catch
+        {
+            _mensajeError = "Error al crear la pensión.";
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void OnMesChanged(string mes, bool marcado)
+    {
+        var mesLower = mes.ToLowerInvariant();
+        if (marcado && !_mesesNuevos.Contains(mesLower))
+            _mesesNuevos.Add(mesLower);
+        else if (!marcado)
+            _mesesNuevos.Remove(mesLower);
+    }
+
+    private async Task GuardarCambios()
+    {
+        if (_pension == null || !_mesesNuevos.Any()) return;
+
+        _guardando = true;
+        _mensajeError = null;
+        _mensajeExito = null;
+
+        try
+        {
+            var dto = new PagarMesesDto(_mesesNuevos.ToList());
+            var response = await PensionesService.PagarMesesAsync(_pension.IdPension, dto);
+
+            if (response.IsSuccessStatusCode)
+            {
+                _mensajeExito = "Meses actualizados correctamente.";
+                _mesesNuevos.Clear();
+                await CargarPension();
+            }
+            else if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
+            {
+                _mensajeError = "Uno o más meses seleccionados ya estaban cancelados.";
+                _mesesNuevos.Clear();
+                await CargarPension();
+            }
+            else
+            {
+                _mensajeError = $"Error al actualizar los meses ({(int)response.StatusCode}).";
+            }
+        }
+        catch
+        {
+            _mensajeError = "Error al guardar los cambios.";
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void DescartarCambios()
+    {
+        _mesesNuevos.Clear();
+        _mensajeError = null;
+    }
+
+    private string ObtenerEstadoMes(string mes) => mes switch
+    {
+        "Febrero"    => _pension?.Febrero    ?? "Pendiente",
+        "Marzo"      => _pension?.Marzo      ?? "Pendiente",
+        "Abril"      => _pension?.Abril      ?? "Pendiente",
+        "Mayo"       => _pension?.Mayo       ?? "Pendiente",
+        "Junio"      => _pension?.Junio      ?? "Pendiente",
+        "Julio"      => _pension?.Julio      ?? "Pendiente",
+        "Agosto"     => _pension?.Agosto     ?? "Pendiente",
+        "Septiembre" => _pension?.Septiembre ?? "Pendiente",
+        "Octubre"    => _pension?.Octubre    ?? "Pendiente",
+        "Noviembre"  => _pension?.Noviembre  ?? "Pendiente",
+        _            => "Pendiente"
+    };
+}

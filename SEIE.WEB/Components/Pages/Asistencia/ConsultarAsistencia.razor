@@ -1,0 +1,204 @@
+@page "/asistencia"
+@attribute [Authorize(Roles = "Administrador,Académico,Alumno")]
+@using Microsoft.AspNetCore.Authorization
+@using System.Security.Claims
+@inject AsistenciaApiService AsistenciaApiService
+@inject CursosApiService CursosApiService
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+
+<PageTitle>Asistencia — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title mb-0">
+                <i class="bi bi-calendar-check me-2"></i>Asistencia
+            </h3>
+            <AuthorizeView Roles="Administrador,Académico">
+                <Authorized>
+                    @if (_cursoSeleccionado > 0)
+                    {
+                        <button class="btn btn-primary" @onclick="IrRegistrar">
+                            <i class="bi bi-pencil-square me-1"></i> Registrar Asistencia
+                        </button>
+                    }
+                </Authorized>
+            </AuthorizeView>
+        </div>
+        <div class="card-body">
+
+            <!-- Selector de curso -->
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <label class="form-label">Seleccionar Curso</label>
+                    <select class="form-select" @onchange="OnCursoChanged">
+                        <option value="0">-- Seleccione un curso --</option>
+                        @if (_cursos != null)
+                        {
+                            @foreach (var curso in _cursos)
+                            {
+                                <option value="@curso.IdAula">@curso.NombreCurso — @curso.NombreDocente</option>
+                            }
+                        }
+                    </select>
+                </div>
+            </div>
+
+            @if (_cargando)
+            {
+                <div class="text-center py-4">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                </div>
+            }
+            else
+            {
+                @if (_error != null)
+                {
+                    <div class="alert alert-danger" role="alert">
+                        <i class="bi bi-exclamation-triangle me-2"></i>@_error
+                        <button type="button" class="btn-close float-end" @onclick="() => _error = null"></button>
+                    </div>
+                }
+
+                @if (_cursoSeleccionado > 0 && _registros != null)
+                {
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover table-sm">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Alumno</th>
+                                    @for (int i = 1; i <= 15; i++)
+                                    {
+                                        <th class="text-center">C@(i)</th>
+                                    }
+                                    <th class="text-center">% Asistencia</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (_registrosFiltrados?.Any() == true)
+                                {
+                                    @foreach (var reg in _registrosFiltrados)
+                                    {
+                                        <tr>
+                                            <td>@reg.NombreAlumno</td>
+                                            @for (int i = 0; i < 15; i++)
+                                            {
+                                                var estado = reg.Clases.Length > i ? reg.Clases[i] : null;
+                                                <td class="text-center">
+                                                    <span class="badge @GetBadgeClass(estado)">
+                                                        @GetBadgeLabel(estado)
+                                                    </span>
+                                                </td>
+                                            }
+                                            <td class="text-center fw-bold">
+                                                @reg.PorcentajeAsistencia.ToString("F1")%
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="17" class="text-center text-muted py-4">
+                                            No hay registros de asistencia para este curso
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<CursoDto>? _cursos;
+    private List<AsistenciaDto>? _registros;
+    private List<AsistenciaDto>? _registrosFiltrados;
+    private int _cursoSeleccionado;
+    private bool _cargando;
+    private string? _error;
+    private bool _esAlumno;
+    private int _alumnoId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        _esAlumno = user.IsInRole("Alumno") &&
+                    !user.IsInRole("Administrador") &&
+                    !user.IsInRole("Académico");
+
+        if (_esAlumno)
+        {
+            var idClaim = user.FindFirst("IdAlumno") ?? user.FindFirst(ClaimTypes.NameIdentifier);
+            if (idClaim != null && int.TryParse(idClaim.Value, out var id))
+                _alumnoId = id;
+        }
+
+        try
+        {
+            _cursos = await CursosApiService.GetAllAsync();
+        }
+        catch
+        {
+            _error = "Error al cargar los cursos.";
+        }
+    }
+
+    private async Task OnCursoChanged(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var id) || id == 0)
+        {
+            _cursoSeleccionado = 0;
+            _registros = null;
+            _registrosFiltrados = null;
+            return;
+        }
+
+        _cursoSeleccionado = id;
+        _cargando = true;
+        _error = null;
+
+        try
+        {
+            _registros = await AsistenciaApiService.GetByCursoAsync(_cursoSeleccionado);
+            _registrosFiltrados = _esAlumno && _alumnoId > 0
+                ? _registros?.Where(r => r.IdAlumno == _alumnoId).ToList()
+                : _registros;
+        }
+        catch
+        {
+            _error = "Error al cargar los registros de asistencia.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private void IrRegistrar() =>
+        NavigationManager.NavigateTo($"/asistencia/registrar/{_cursoSeleccionado}");
+
+    private static string GetBadgeClass(string? estado) => estado switch
+    {
+        "Presente"    => "badge bg-success",
+        "Ausente"     => "badge bg-danger",
+        "Justificado" => "badge bg-warning text-dark",
+        _             => "badge bg-secondary"
+    };
+
+    private static string GetBadgeLabel(string? estado) => estado switch
+    {
+        "Presente"    => "P",
+        "Ausente"     => "A",
+        "Justificado" => "J",
+        _             => "-"
+    };
+}

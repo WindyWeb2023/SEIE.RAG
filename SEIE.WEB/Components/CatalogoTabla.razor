@@ -1,0 +1,7 @@
+@* CatalogoTabla — stub. La gestión de catálogos se realiza directamente en GestionCatalogos.razor *@
+@code {
+    [Parameter] public string Titulo { get; set; } = string.Empty;
+    [Parameter] public string Endpoint { get; set; } = string.Empty;
+    [Parameter] public string[] Campos { get; set; } = Array.Empty<string>();
+    [Parameter] public string[] NombresCampos { get; set; } = Array.Empty<string>();
+}

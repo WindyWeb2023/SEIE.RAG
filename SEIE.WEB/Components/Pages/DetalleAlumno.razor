@@ -1,0 +1,193 @@
+@page "/alumnos/detalle/{id:int}"
+@attribute [Authorize(Roles = "Administrador,Secretaria,Alumno")]
+@inject AlumnosApiService AlumnosApiService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Detalle del Alumno — SEIE</PageTitle>
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3 class="card-title mb-0">
+                        <i class="bi bi-person-circle me-2"></i>Detalle del Alumno
+                    </h3>
+                    <div>
+                        <AuthorizeView Roles="Administrador,Secretaria">
+                            <Authorized>
+                                <button class="btn btn-outline-primary me-2" @onclick="Editar">
+                                    <i class="bi bi-pencil me-1"></i> Editar
+                                </button>
+                            </Authorized>
+                        </AuthorizeView>
+                        <button class="btn btn-outline-secondary" @onclick="Volver">
+                            <i class="bi bi-arrow-left me-1"></i> Volver
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    @if (_cargando)
+                    {
+                        <div class="text-center py-4">
+                            <div class="spinner-border" role="status">
+                                <span class="visually-hidden">Cargando...</span>
+                            </div>
+                        </div>
+                    }
+                    else if (_error != null)
+                    {
+                        <div class="alert alert-danger" role="alert">
+                            <i class="bi bi-exclamation-triangle me-2"></i>@_error
+                            <button type="button" class="btn-close float-end" @onclick="LimpiarError"></button>
+                        </div>
+                    }
+                    else if (_alumno != null)
+                    {
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h5 class="text-primary mb-3">
+                                    <i class="bi bi-person me-1"></i> Información Personal
+                                </h5>
+                                <table class="table table-borderless table-sm">
+                                    <tr>
+                                        <td class="fw-semibold text-muted" style="width:40%">CI:</td>
+                                        <td>@_alumno.CiAlum</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-semibold text-muted">Nombre:</td>
+                                        <td>@_alumno.NombreAlum @_alumno.ApellidoAlumn</td>
+                                    </tr>
+                                </table>
+                            </div>
+                            <div class="col-md-6">
+                                <h5 class="text-primary mb-3">
+                                    <i class="bi bi-mortarboard me-1"></i> Información Académica
+                                </h5>
+                                <table class="table table-borderless table-sm">
+                                    <tr>
+                                        <td class="fw-semibold text-muted" style="width:40%">Filial:</td>
+                                        <td>@_alumno.NombreFilial</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-semibold text-muted">Idioma:</td>
+                                        <td>@_alumno.NombreIdioma</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-semibold text-muted">Grado:</td>
+                                        <td>@_alumno.NombreGrado</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-semibold text-muted">Beca:</td>
+                                        <td>
+                                            @if (_alumno.DescuentoBeca > 0)
+                                            {
+                                                <span class="badge bg-success">@_alumno.NombreBeca (@_alumno.DescuentoBeca%)</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">Sin beca</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="row mt-3">
+                            <div class="col-md-6">
+                                <h5 class="text-primary mb-3">
+                                    <i class="bi bi-calendar me-1"></i> Información de Inscripción
+                                </h5>
+                                <table class="table table-borderless table-sm">
+                                    <tr>
+                                        <td class="fw-semibold text-muted" style="width:40%">Fecha Inscripción:</td>
+                                        <td>@_alumno.FechaInscripcion</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-semibold text-muted">Curso:</td>
+                                        <td>@(_alumno.Curso ?? "—")</td>
+                                    </tr>
+                                </table>
+                            </div>
+                            <div class="col-md-6">
+                                <AuthorizeView Roles="Administrador,Secretaria">
+                                    <Authorized>
+                                        <h5 class="text-primary mb-3">
+                                            <i class="bi bi-lightning me-1"></i> Acciones Rápidas
+                                        </h5>
+                                        <div class="d-grid gap-2">
+                                            <button class="btn btn-outline-info btn-sm" @onclick="VerInscripciones">
+                                                <i class="bi bi-clipboard-check me-1"></i> Ver Inscripciones
+                                            </button>
+                                            <button class="btn btn-outline-success btn-sm" @onclick="VerCalificaciones">
+                                                <i class="bi bi-award me-1"></i> Ver Calificaciones
+                                            </button>
+                                            <button class="btn btn-outline-warning btn-sm" @onclick="VerAsistencia">
+                                                <i class="bi bi-calendar-check me-1"></i> Ver Asistencia
+                                            </button>
+                                            <button class="btn btn-outline-primary btn-sm" @onclick="VerPensiones">
+                                                <i class="bi bi-cash-coin me-1"></i> Ver Pensiones
+                                            </button>
+                                        </div>
+                                    </Authorized>
+                                </AuthorizeView>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int id { get; set; }
+
+    private AlumnoDto? _alumno;
+    private bool _cargando;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarAlumno();
+    }
+
+    private async Task CargarAlumno()
+    {
+        _cargando = true;
+        _error = null;
+
+        try
+        {
+            _alumno = await AlumnosApiService.GetByIdAsync(id);
+            if (_alumno == null)
+                _error = "Alumno no encontrado.";
+        }
+        catch (HttpRequestException ex)
+        {
+            _error = ex.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Forbidden => "No tiene permisos para ver este alumno.",
+                _ => "Error al cargar el alumno."
+            };
+        }
+        catch
+        {
+            _error = "Error al cargar el alumno.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private void Editar() => NavigationManager.NavigateTo($"/alumnos/editar/{id}");
+    private void Volver() => NavigationManager.NavigateTo("/alumnos");
+    private void VerInscripciones() => NavigationManager.NavigateTo($"/inscripciones/alumno/{id}");
+    private void VerCalificaciones() => NavigationManager.NavigateTo($"/calificaciones/alumno/{id}");
+    private void VerAsistencia() => NavigationManager.NavigateTo($"/asistencia/alumno/{id}");
+    private void VerPensiones() => NavigationManager.NavigateTo($"/pensiones/alumno/{id}");
+    private void LimpiarError() => _error = null;
+}
